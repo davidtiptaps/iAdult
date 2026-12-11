@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   iAdult release script (skeleton). Steps 1-2 are real; steps 3-7 are stubs (doc 03).
   Never pushes. Use -WhatIf for a dry run that changes nothing.
@@ -67,4 +67,4 @@ Write-Host 'TODO step 4 (manual device checklist on staging): comes in doc 03'
 Write-Host 'TODO step 5 (deploy to prod with update script): comes in doc 03'
 Write-Host 'TODO step 6 (verify /health, test notification, version match): comes in doc 03'
 Write-Host 'TODO step 7 (keep previous build and backup 14 days): comes in doc 03'
-Write-Host 'Done. Nothing was pushed; push the tag yourself when ready.'
+Write-Host 'Done. Nothing was pushed; Claude pushes the tag to the GitHub backup after David approves.'
