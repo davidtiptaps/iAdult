@@ -16,6 +16,8 @@
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm -r build",
+    "e2e": "node e2e/run.mjs",
+    "e2e:install": "pnpm --filter @iadult/e2e install:browsers",
     "format": "prettier --write ."
   },
   "devDependencies": {

@@ -8,3 +8,5 @@ coverage/
 Thumbs.db
 !.env.example
 .data/
+playwright-report/
+test-results/
