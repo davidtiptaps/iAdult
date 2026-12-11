@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { v7 as uuidv7 } from 'uuid';
 import { z } from 'zod';
-import { Id, ItemCreate, ItemUpdate, type Item } from '@iadult/shared';
+import { Id, ItemCreate, ItemUpdate, type Clock, type Item } from '@iadult/shared';
 import type { Config } from '../config.js';
 import type { Db } from '../db/client.js';
 import { items } from '../db/schema.js';
@@ -29,7 +29,7 @@ function notFound(reply: FastifyReply) {
 }
 
 // TODO (doc 04): replace the fixed household with the authenticated user's household.
-export function itemRoutes(app: FastifyInstance, db: Db, config: Config): void {
+export function itemRoutes(app: FastifyInstance, db: Db, config: Config, clock: Clock): void {
   const scope = (id: string) =>
     and(eq(items.id, id), eq(items.householdId, config.householdId), isNull(items.deletedAt));
 
@@ -61,7 +61,7 @@ export function itemRoutes(app: FastifyInstance, db: Db, config: Config): void {
   app.post('/items', (req, reply) => {
     const b = ItemCreate.safeParse(req.body);
     if (!b.success) return bad(reply, b.error);
-    const now = new Date().toISOString();
+    const now = clock.now().toISOString();
     const id = b.data.id ?? uuidv7();
     if (db.select({ id: items.id }).from(items).where(eq(items.id, id)).get()) {
       return reply.code(409).send({ error: 'Conflict' });
@@ -99,7 +99,7 @@ export function itemRoutes(app: FastifyInstance, db: Db, config: Config): void {
       .update(items)
       .set({
         ...b.data,
-        updatedAt: new Date().toISOString(),
+        updatedAt: clock.now().toISOString(),
         version: sql`${items.version} + 1`,
         deviceId: config.serverDeviceId,
       })
@@ -112,7 +112,7 @@ export function itemRoutes(app: FastifyInstance, db: Db, config: Config): void {
   app.delete('/items/:id', (req, reply) => {
     const p = IdParams.safeParse(req.params);
     if (!p.success) return bad(reply, p.error);
-    const now = new Date().toISOString();
+    const now = clock.now().toISOString();
     const row = db
       .update(items)
       .set({

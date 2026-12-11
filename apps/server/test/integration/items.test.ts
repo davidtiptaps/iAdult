@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../src/app.js';
+import { fixedClock } from '@iadult/shared/testing';
+import { buildApp } from '../../src/app.js';
 
 describe('items CRUD', () => {
   let app: FastifyInstance;
@@ -37,6 +38,34 @@ describe('items CRUD', () => {
     const list = await app.inject({ method: 'GET', url: '/items' });
     expect(list.json()).toEqual([]);
     expect((await app.inject({ method: 'DELETE', url: `/items/${item.id}` })).statusCode).toBe(404);
+  });
+
+  it('stamps timestamps from the injected clock', async () => {
+    const clock = fixedClock('2026-12-11T10:00:00.000Z');
+    const timed = buildApp({ dbPath: ':memory:', clock });
+    try {
+      const res = await timed.inject({
+        method: 'POST',
+        url: '/items',
+        payload: { type: 'x', title: 'T' },
+      });
+      expect(res.json()).toMatchObject({
+        createdAt: '2026-12-11T10:00:00.000Z',
+        updatedAt: '2026-12-11T10:00:00.000Z',
+      });
+      clock.advance({ hours: 1 });
+      const patched = await timed.inject({
+        method: 'PATCH',
+        url: `/items/${res.json().id}`,
+        payload: { title: 'U' },
+      });
+      expect(patched.json()).toMatchObject({
+        createdAt: '2026-12-11T10:00:00.000Z',
+        updatedAt: '2026-12-11T11:00:00.000Z',
+      });
+    } finally {
+      await timed.close();
+    }
   });
 
   it('filters by type, tag and status', async () => {

@@ -8,8 +8,11 @@
   },
   "packageManager": "pnpm@12.29.0",
   "scripts": {
-    "check": "pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build",
-    "test": "pnpm -r test",
+    "check": "pnpm --filter @iadult/shared build && pnpm typecheck && pnpm lint && pnpm test:unit && pnpm test:integration && pnpm test:component && pnpm build",
+    "test": "pnpm test:unit && pnpm test:integration && pnpm test:component",
+    "test:unit": "pnpm -r --if-present test:unit",
+    "test:integration": "pnpm -r --if-present test:integration",
+    "test:component": "pnpm -r --if-present test:component",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm -r build",

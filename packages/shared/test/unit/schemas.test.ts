@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIELD_TYPES, FieldDefinition, FieldType, Item, ItemCreate } from '../src/index.js';
+import { FIELD_TYPES, FieldDefinition, FieldType, Item, ItemCreate } from '../../src/index.js';
 
 const id = '0190a5c0-7b3e-7000-8000-000000000001';
 const now = '2026-12-11T10:45:00.000Z';

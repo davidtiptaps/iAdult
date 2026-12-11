@@ -7,9 +7,10 @@
     "dev": "vite --port 5173 --host 127.0.0.1",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:component": "vitest run --passWithNoTests test/component/"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",
