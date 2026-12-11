@@ -1,29 +1,32 @@
 # iAdult – State
 
-**Current:** document 00 (Start Here) complete. Milestone M0 Setup.
+**Current:** document 01 (Master Build Spec), Phase 1 Foundation done, waiting for David's review.
+**Branch:** feat/phase1-foundation (pushed to GitHub as backup; merge to main after review).
 **Last updated:** 2026-12-11
 
 ## Done
-- Laptop checked: Windows 11 Pro, Git for Windows 2.56, Node.js 26, Tailscale 1.106 (signed in, laptop "tiptap").
-- Scaffolding created (CLAUDE.md, docs/, tasks/, .claude/agents/).
-- Doc 00 saved as docs/spec/00-start-here.md.
-- Local Git repo on main; backup remote is github.com/davidtiptaps/iAdult.
+- Doc 00: laptop checked, scaffolding, pnpm 12.29, GitHub backup.
+- Doc 01 Phase 1 (orders 001-004, all in tasks/done/):
+  - pnpm monorepo, strict TS 6.0, ESLint, Prettier; `pnpm check` green (21 tests).
+  - packages/shared: Zod schemas for common sync columns, Item, FieldDefinition.
+  - apps/server: Fastify on 127.0.0.1:8787, SQLite (better-sqlite3 13 + Drizzle), migrations on start,
+    seed script, GET /health, items CRUD (soft delete). Dev data in .data/.
+  - apps/web: React 19 + Vite 8 PWA shell, 5-tab bar, Settings shows server status.
+  - README.md, ARCHITECTURE.md.
 
-## Setup facts
-- Project folder: C:\Users\david\webapps\iAdult2 (laptop is the source of truth).
-- Phone: iPhone 13, iOS 18.7.8, Tailscale already installed.
-- Pause for a progress check every 3 to 4 tasks. Show progress in the Browser preview pane.
+## Phase 1 scope agreed (David: defaults)
+- PIN sign-in deferred to doc 04; Tailscale + Windows service docs deferred to doc 03.
+- Notifications: tapping opens the item with Done/Snooze (iOS shows no action buttons).
 
 ## Next 5 tasks
-1. Receive 01 – Master Build Spec, save as docs/spec/01-master-build-spec.md.
-2. Plan doc 01 and ask its questions.
-3. (Filled in from doc 01.)
+1. David reviews Phase 1, then merge feat/phase1-foundation into main.
+2. Doc 01 header says foundation only: confirm with David whether Phases 2+ wait for later docs.
+3. Run Finish Protocol for doc 01, ask for 02 – Testing & Release Plan.
 
 ## Open questions
-- None.
+- Final Tailscale machine name before doc 04 (passkeys tie to it).
 
 ## Known issues
-- pnpm 12.29 installed with npm (Node 26 has no corepack). Works.
-- Subagents work (smoke test ran on Sonnet 5.5). The named agents builder/tester/reviewer
-  load only in sessions started after they were created; in the first session use a
-  general-purpose subagent on model sonnet with the same instructions.
+- updatedAt is an ISO timestamp for now; hybrid logical clock comes with Phase 2 sync.
+- Fixed household/user created at server start (TODO doc 04).
+- Named agents (builder/tester/reviewer) need a new session to load; workers run as general-purpose on Sonnet.
