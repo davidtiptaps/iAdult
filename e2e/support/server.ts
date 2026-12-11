@@ -8,8 +8,8 @@ import { preview, type PreviewServer } from 'vite';
 export const SERVER_PORT = 8799;
 export const WEB_PORT = 4179;
 export const BASE_URL = `http://127.0.0.1:${WEB_PORT}`;
-/** Always a throwaway folder under the OS temp dir; never C:\iAdultData or .data/. */
-export const DATA_DIR = path.join(os.tmpdir(), 'iadult-e2e-data');
+/** Per-run throwaway folder under the OS temp dir (created in startStack); never C:\iAdultData or .data/. */
+export let DATA_DIR = '';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -30,41 +30,85 @@ async function waitForHealth(url: string, timeoutMs = 30_000): Promise<void> {
 let serverProc: ChildProcess | undefined;
 let previewServer: PreviewServer | undefined;
 
+function removeDataDir(): void {
+  if (DATA_DIR)
+    fs.rmSync(DATA_DIR, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
+
+async function waitForExit(proc: ChildProcess, timeoutMs = 10_000): Promise<void> {
+  if (proc.exitCode !== null || proc.signalCode !== null) return;
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      proc.kill('SIGKILL');
+      resolve();
+    }, timeoutMs);
+    proc.once('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    proc.kill();
+  });
+}
+
 export async function startStack(): Promise<void> {
-  fs.rmSync(DATA_DIR, { recursive: true, force: true });
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  execSync('pnpm --filter @iadult/shared build && pnpm --filter @iadult/server build && pnpm --filter @iadult/web build', {
-    cwd: repoRoot,
-    stdio: 'inherit',
-  });
-  serverProc = spawn(process.execPath, ['apps/server/dist/server.js'], {
-    cwd: repoRoot,
-    env: { ...process.env, PORT: String(SERVER_PORT), DATA_DIR },
-    stdio: 'inherit',
-  });
-  previewServer = await preview({
-    root: path.join(repoRoot, 'apps', 'web'),
-    configFile: path.join(repoRoot, 'apps', 'web', 'vite.config.ts'),
-    preview: {
-      host: '127.0.0.1',
-      port: WEB_PORT,
-      strictPort: true,
-      proxy: {
-        '/api': {
-          target: `http://127.0.0.1:${SERVER_PORT}`,
-          changeOrigin: true,
-          rewrite: (p) => p.replace(/^\/api/, ''),
+  DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'iadult-e2e-'));
+  try {
+    execSync(
+      'pnpm --filter @iadult/shared build && pnpm --filter @iadult/server build && pnpm --filter @iadult/web build',
+      {
+        cwd: repoRoot,
+        stdio: 'inherit',
+      },
+    );
+    const proc = spawn(process.execPath, ['apps/server/dist/server.js'], {
+      cwd: repoRoot,
+      env: { ...process.env, APP_ENV: 'test', PORT: String(SERVER_PORT), DATA_DIR },
+      stdio: 'inherit',
+    });
+    serverProc = proc;
+    const exited = new Promise<never>((_, reject) => {
+      proc.once('exit', (code) => reject(new Error(`e2e server exited early (code ${code})`)));
+    });
+    exited.catch(() => undefined);
+    previewServer = await preview({
+      root: path.join(repoRoot, 'apps', 'web'),
+      configFile: path.join(repoRoot, 'apps', 'web', 'vite.config.ts'),
+      preview: {
+        host: '127.0.0.1',
+        port: WEB_PORT,
+        strictPort: true,
+        proxy: {
+          '/api': {
+            target: `http://127.0.0.1:${SERVER_PORT}`,
+            changeOrigin: true,
+            rewrite: (p) => p.replace(/^\/api/, ''),
+          },
         },
       },
-    },
-  });
-  await waitForHealth(`http://127.0.0.1:${SERVER_PORT}/health`);
-  await waitForHealth(BASE_URL);
+    });
+    await Promise.race([
+      (async () => {
+        await waitForHealth(`http://127.0.0.1:${SERVER_PORT}/health`);
+        await waitForHealth(BASE_URL);
+      })(),
+      exited,
+    ]);
+  } catch (err) {
+    await stopStack();
+    throw err;
+  }
 }
 
 export async function stopStack(): Promise<void> {
-  await previewServer?.close();
-  serverProc?.kill();
-  await new Promise((r) => setTimeout(r, 300));
-  fs.rmSync(DATA_DIR, { recursive: true, force: true });
+  const proc = serverProc;
+  const web = previewServer;
+  serverProc = undefined;
+  previewServer = undefined;
+  try {
+    await web?.close();
+  } catch {
+    // keep going: the data folder must still be cleaned up
+  }
+  if (proc) await waitForExit(proc);
+  removeDataDir();
 }

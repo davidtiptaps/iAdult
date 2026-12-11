@@ -1,5 +1,13 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isProtectedDataDir, loadConfig, normalizePathForCompare } from '../../src/config.js';
+import {
+  assertDataDirAllowed,
+  isProtectedDataDir,
+  loadConfig,
+  normalizePathForCompare,
+} from '../../src/config.js';
 
 describe('loadConfig', () => {
   it('defaults to dev on port 8787 under the repo .data folder', () => {
@@ -60,7 +68,9 @@ describe('prod/staging data guard', () => {
 
   it('staging and prod may use their folders', () => {
     expect(() => loadConfig({ APP_ENV: 'prod', DATA_DIR: 'C:\\iAdultData' })).not.toThrow();
-    expect(() => loadConfig({ APP_ENV: 'staging', DATA_DIR: '/c/iAdultData-staging' })).not.toThrow();
+    expect(() =>
+      loadConfig({ APP_ENV: 'staging', DATA_DIR: '/c/iAdultData-staging' }),
+    ).not.toThrow();
   });
 
   it('does not block look-alike folders', () => {
@@ -73,5 +83,67 @@ describe('prod/staging data guard', () => {
   it('normalizes both path styles', () => {
     expect(normalizePathForCompare('C:\\A\\B\\')).toBe('c:/a/b');
     expect(normalizePathForCompare('/mnt/c/A/./B/../C')).toBe('c:/a/c');
+  });
+});
+
+describe.runIf(process.platform === 'win32')('guard bypass attempts (Windows spellings)', () => {
+  const spellings = [
+    'C:iAdultData',
+    '\\\\?\\C:\\iAdultData',
+    '\\\\?\\c:\\IADULTDATA\\sub',
+    '\\\\localhost\\c$\\iAdultData',
+    '\\\\127.0.0.1\\C$\\iAdultData\\x',
+    '\\\\?\\UNC\\localhost\\c$\\iAdultData-staging',
+    'C:\\iAdultData.',
+    'C:\\iAdultData\\',
+    'C:\\iAdultData...\\',
+    'C:\\iAdultData \\',
+    'C:/iAdultData/',
+  ];
+  for (const dir of spellings) {
+    it(`dev refuses ${dir}`, () => {
+      expect(() => assertDataDirAllowed(dir, 'dev')).toThrow(/Refusing to start/);
+    });
+  }
+
+  it('relative path that resolves into the protected folder is refused', () => {
+    const rel = path.relative(process.cwd(), 'C:\\iAdultData\\x');
+    if (!/^[a-zA-Z]:/.test(rel)) expect(isProtectedDataDir(rel)).toBe(true);
+  });
+});
+
+describe('environment cross-guard', () => {
+  it('staging refuses the prod folder and prod refuses the staging folder', () => {
+    expect(() => assertDataDirAllowed('C:\\iAdultData', 'staging')).toThrow(/Refusing/);
+    expect(() => assertDataDirAllowed('C:\\iAdultData-staging', 'prod')).toThrow(/Refusing/);
+    expect(() => loadConfig({ APP_ENV: 'staging', DATA_DIR: 'C:\\iAdultData\\x' })).toThrow(
+      /Refusing/,
+    );
+    expect(() => loadConfig({ APP_ENV: 'prod', DATA_DIR: '/c/iAdultData-staging' })).toThrow(
+      /Refusing/,
+    );
+  });
+});
+
+describe('symlink / junction guard', () => {
+  it('refuses a link that points into a protected folder', (ctx) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'iadult-guard-'));
+    try {
+      const fakeProd = path.join(tmp, 'fake-prod');
+      fs.mkdirSync(fakeProd);
+      const link = path.join(tmp, 'link');
+      try {
+        fs.symlinkSync(fakeProd, link, 'junction');
+      } catch {
+        ctx.skip();
+        return;
+      }
+      expect(isProtectedDataDir(link, [fakeProd])).toBe(true);
+      expect(isProtectedDataDir(path.join(link, 'sub', 'deeper'), [fakeProd])).toBe(true);
+      expect(isProtectedDataDir(path.join(tmp, 'other'), [fakeProd])).toBe(false);
+      expect(() => assertDataDirAllowed(link, 'dev', [fakeProd])).toThrow(/Refusing/);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
   });
 });

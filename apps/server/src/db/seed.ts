@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixedClock, seededRandom } from '@iadult/shared/testing';
-import { loadConfig, type Config } from '../config.js';
+import { isProtectedDataDir, loadConfig, type Config } from '../config.js';
 import { createDb, type Db } from './client.js';
 import { runMigrations } from './migrate.js';
 import { households, items, users } from './schema.js';
@@ -47,10 +47,18 @@ const SEED_ITEMS: ReadonlyArray<{
 
 /**
  * Deterministic demo data: seededRandom ids and a fixed clock, so two runs give identical rows.
- * Idempotent: existing rows are left untouched. Refuses to run in prod.
+ * Idempotent: existing rows are left untouched. Refuses to run in prod or staging.
  */
 export function seed(db: Db, config: Config): void {
-  if (config.appEnv === 'prod') throw new Error('Refusing to seed: APP_ENV is prod');
+  if (
+    config.appEnv === 'prod' ||
+    config.appEnv === 'staging' ||
+    isProtectedDataDir(config.dataDir)
+  ) {
+    throw new Error(
+      `Refusing to seed: APP_ENV is ${config.appEnv} or the data folder is protected`,
+    );
+  }
   const clock = fixedClock(SEED_CLOCK_ISO);
   const rng = seededRandom(SEED_RANDOM_SEED);
   const now = clock.now().toISOString();
@@ -87,7 +95,11 @@ export function seed(db: Db, config: Config): void {
         data:
           it.dueInDays === undefined
             ? {}
-            : { dueDate: new Date(clock.now().getTime() + it.dueInDays * 86_400_000).toISOString().slice(0, 10) },
+            : {
+                dueDate: new Date(clock.now().getTime() + it.dueInDays * 86_400_000)
+                  .toISOString()
+                  .slice(0, 10),
+              },
       })),
     )
     .onConflictDoNothing()

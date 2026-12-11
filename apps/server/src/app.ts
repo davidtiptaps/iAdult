@@ -20,7 +20,7 @@ export function buildApp({
   clock = systemClock,
 }: BuildAppOptions): FastifyInstance {
   const config: Config = { ...loadConfig(), ...overrides, dbPath };
-  const { db, sqlite } = createDb(dbPath);
+  const { db, sqlite } = createDb(dbPath, config.appEnv);
   runMigrations(db);
   ensureOwner(db, config);
 

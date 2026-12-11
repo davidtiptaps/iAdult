@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,13 +57,93 @@ export function normalizePathForCompare(p: string): string {
   return `${drive}${rest.startsWith('/') ? '/' : ''}${out.join('/')}`;
 }
 
-/** True when `dir` is the protected folder or lies inside it. */
-export function isProtectedDataDir(dir: string): boolean {
-  const n = normalizePathForCompare(dir);
-  return [PROD_DATA_DIR, STAGING_DATA_DIR].some((protectedDir) => {
-    const root = normalizePathForCompare(protectedDir);
-    return n === root || n.startsWith(`${root}/`);
+const DEFAULT_PROTECTED: readonly string[] = [PROD_DATA_DIR, STAGING_DATA_DIR];
+
+/** realpath of the nearest existing ancestor of `p`, with the missing tail appended. */
+function realpathOfNearestAncestor(p: string): string {
+  const pathMod = /^[a-zA-Z]:|^\\\\/.test(p) ? path.win32 : path;
+  let cur = p;
+  const tail: string[] = [];
+  for (;;) {
+    try {
+      const real = fs.realpathSync.native(cur).replace(/^[\\/]{2}[?.][\\/]/, '');
+      return tail.length ? pathMod.join(real, ...tail.reverse()) : real;
+    } catch {
+      const parent = pathMod.dirname(cur);
+      if (parent === cur) return p;
+      tail.push(pathMod.basename(cur));
+      cur = parent;
+    }
+  }
+}
+
+/**
+ * Turns any spelling of a folder (relative, drive-relative `C:dir`, `\\\\?\\` prefix, UNC admin
+ * share on this machine, trailing dots or spaces, symlinks/junctions) into one canonical,
+ * lower-case, forward-slash string for comparison.
+ */
+export function canonicalDataDir(dir: string): string {
+  let s = dir.trim();
+  s = s.replace(/^[\\/]{2}[?.][\\/]/, '');
+  s = s.replace(/^UNC[\\/]/i, '\\\\');
+  const hosts = [
+    'localhost',
+    '127\\.0\\.0\\.1',
+    '\\[?::1\\]?',
+    os.hostname().replace(/[^\w-]/g, ''),
+  ]
+    .filter(Boolean)
+    .join('|');
+  const unc = new RegExp(`^[\\\\/]{2}(?:${hosts})[\\\\/]([a-z])\\$(?:[\\\\/]+(.*))?$`, 'i').exec(s);
+  if (unc) s = `${unc[1]}:\\${unc[2] ?? ''}`;
+  const winLike = /^[a-zA-Z]:|^[\\/]{2}|\\/.test(s);
+  if (winLike) {
+    s = s
+      .split(/[\\/]/)
+      .map((seg) => (seg === '.' || seg === '..' ? seg : seg.replace(/[. ]+$/, '')))
+      .join('\\');
+    // Drive-relative "C:dir" depends on the cwd of that drive; treat it as "C:\dir" (conservative).
+    s = path.win32.resolve(s.replace(/^([a-zA-Z]:)(?![\\/])/, '$1\\'));
+  } else {
+    s = path.resolve(s);
+  }
+  return normalizePathForCompare(realpathOfNearestAncestor(s));
+}
+
+/** True when `dir` is one of the protected folders or lies inside one (by any spelling). */
+export function isProtectedDataDir(
+  dir: string,
+  roots: readonly string[] = DEFAULT_PROTECTED,
+): boolean {
+  const candidates = new Set([normalizePathForCompare(dir), canonicalDataDir(dir)]);
+  return roots.some((protectedDir) => {
+    const rootForms = new Set([
+      normalizePathForCompare(protectedDir),
+      canonicalDataDir(protectedDir),
+    ]);
+    for (const root of rootForms) {
+      for (const n of candidates) {
+        if (n === root || n.startsWith(`${root}/`)) return true;
+      }
+    }
+    return false;
   });
+}
+
+/** Throws if `dir` is a data folder that `appEnv` must never use. */
+export function assertDataDirAllowed(dir: string, appEnv: AppEnv, roots?: readonly string[]): void {
+  const forbidden =
+    roots ??
+    (appEnv === 'prod'
+      ? [STAGING_DATA_DIR]
+      : appEnv === 'staging'
+        ? [PROD_DATA_DIR]
+        : DEFAULT_PROTECTED);
+  if (isProtectedDataDir(dir, forbidden)) {
+    throw new Error(
+      `Refusing to start: APP_ENV=${appEnv} must never use another environment's data folder (${dir})`,
+    );
+  }
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -83,11 +164,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     prod: PROD_DATA_DIR,
   };
   const dataDir = parsed.data.DATA_DIR ?? defaultDir[appEnv];
-  if ((appEnv === 'dev' || appEnv === 'test') && isProtectedDataDir(dataDir)) {
-    throw new Error(
-      `Refusing to start: APP_ENV=${appEnv} must never use the prod or staging data folder (${dataDir})`,
-    );
-  }
+  assertDataDirAllowed(dataDir, appEnv);
   const joined = dataDir.includes('\\') && !dataDir.includes('/') ? path.win32 : path;
   return {
     appEnv,
