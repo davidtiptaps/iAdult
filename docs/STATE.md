@@ -20,7 +20,10 @@
 3. (Filled in from doc 01.)
 
 ## Open questions
-- pnpm install: waiting for David's yes.
+- None.
 
 ## Known issues
-- pnpm is not installed yet. Node 26 has no corepack, so it needs its own install.
+- pnpm 12.29 installed with npm (Node 26 has no corepack). Works.
+- Subagents work (smoke test ran on Sonnet 5.5). The named agents builder/tester/reviewer
+  load only in sessions started after they were created; in the first session use a
+  general-purpose subagent on model sonnet with the same instructions.
