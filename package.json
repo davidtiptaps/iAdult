@@ -17,6 +17,7 @@
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm -r build",
     "e2e": "node e2e/run.mjs",
+    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1",
     "e2e:install": "pnpm --filter @iadult/e2e install:browsers",
     "format": "prettier --write ."
   },
