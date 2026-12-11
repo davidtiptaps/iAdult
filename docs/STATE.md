@@ -1,7 +1,7 @@
-# iAdult – State
+﻿# iAdult â€“ State
 
-**Current:** document 01 (Master Build Spec), Phase 1 Foundation done, waiting for David's review.
-**Branch:** feat/phase1-foundation (pushed to GitHub as backup; merge to main after review).
+**Current:** document 01 (Master Build Spec), Phase 1 Foundation done and approved; waiting for doc 02.
+**Branch:** main (Phase 1 merged).
 **Last updated:** 2026-12-11
 
 ## Done
@@ -21,7 +21,7 @@
 ## Next 5 tasks
 1. David reviews Phase 1, then merge feat/phase1-foundation into main.
 2. Doc 01 header says foundation only: confirm with David whether Phases 2+ wait for later docs.
-3. Run Finish Protocol for doc 01, ask for 02 – Testing & Release Plan.
+3. Run Finish Protocol for doc 01, ask for 02 â€“ Testing & Release Plan.
 
 ## Open questions
 - Final Tailscale machine name before doc 04 (passkeys tie to it).
