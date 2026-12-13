@@ -1,4 +1,8 @@
+import fs from 'node:fs';
+import type { Writable } from 'node:stream';
 import { systemClock, type Clock } from '@iadult/shared';
+import fastifyHelmet from '@fastify/helmet';
+import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { loadConfig, type Config } from './config.js';
 import { createDb } from './db/client.js';
@@ -6,18 +10,24 @@ import { runMigrations } from './db/migrate.js';
 import { ensureOwner } from './db/seed.js';
 import { healthRoutes } from './routes/health.js';
 import { itemRoutes } from './routes/items.js';
+import { API_VERSION, readVersion } from './version.js';
 
 export interface BuildAppOptions {
   dbPath: string;
   config?: Partial<Config>;
   /** Source of timestamps. Defaults to the system clock; tests inject a fixed one. */
   clock?: Clock;
+  /** Where structured logs go (file + console). Without it Fastify's default console logger is used. */
+  logStream?: Writable;
 }
+
+const NO_CACHE = new Set(['index.html', 'sw.js', 'registerSW.js', 'manifest.webmanifest']);
 
 export function buildApp({
   dbPath,
   config: overrides,
   clock = systemClock,
+  logStream,
 }: BuildAppOptions): FastifyInstance {
   const config: Config = { ...loadConfig(), ...overrides, dbPath };
   const { db, sqlite } = createDb(dbPath, config.appEnv);
@@ -25,11 +35,92 @@ export function buildApp({
   ensureOwner(db, config);
 
   // Never log request bodies: the default serializers only log method, url and host.
-  const app = Fastify({ logger: process.env.NODE_ENV === 'test' ? false : true });
+  const app = Fastify({
+    logger:
+      process.env.NODE_ENV === 'test'
+        ? false
+        : logStream
+          ? { level: config.logLevel, stream: logStream }
+          : { level: config.logLevel },
+  });
   app.addHook('onClose', () => {
     sqlite.close();
   });
-  healthRoutes(app);
-  itemRoutes(app, db, config, clock);
+
+  // Security headers. HSTS and upgrade-insecure-requests stay off: localhost is plain http,
+  // and Tailscale Serve already provides https on the tailnet name.
+  void app.register(fastifyHelmet, {
+    strictTransportSecurity: false,
+    referrerPolicy: { policy: 'no-referrer' },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:'],
+        connectSrc: ["'self'"],
+        workerSrc: ["'self'"],
+        manifestSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        upgradeInsecureRequests: null,
+      },
+    },
+  });
+
+  // Warn (once per host) when requests arrive under a name other than PUBLIC_URL.
+  if (config.publicUrl) {
+    const expected = new URL(config.publicUrl).host.toLowerCase();
+    const warned = new Set<string>();
+    app.addHook('onRequest', (req, _reply, done) => {
+      const host = (req.headers.host ?? '').toLowerCase();
+      const local = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host);
+      if (host && host !== expected && !local && !warned.has(host)) {
+        warned.add(host);
+        req.log.warn({ host, expected }, 'Request Host does not match PUBLIC_URL');
+      }
+      done();
+    });
+  }
+
+  const state = { lastBackupAt: null, schedulerLastTick: null, queueDepth: 0 };
+  const health = { sqlite, version: readVersion(), appEnv: config.appEnv, state };
+  healthRoutes(app, health);
+  void app.register(
+    (api, _opts, done) => {
+      healthRoutes(api, health);
+      itemRoutes(api, db, config, clock);
+      done();
+    },
+    { prefix: '/api' },
+  );
+  app.get('/api/version', () => ({ server: health.version, api: API_VERSION }));
+
+  // The same process serves the built PWA.
+  if (fs.existsSync(config.webDir)) {
+    void app.register(fastifyStatic, {
+      root: config.webDir,
+      setHeaders(res, filePath) {
+        const parts = filePath.split(/[\\/]/);
+        const base = parts.pop() ?? '';
+        const hashed = parts.includes('assets') || base.startsWith('workbox-');
+        res.header(
+          'Cache-Control',
+          hashed && !NO_CACHE.has(base) ? 'public, max-age=31536000, immutable' : 'no-cache',
+        );
+      },
+    });
+    app.setNotFoundHandler((req, reply) => {
+      const wantsHtml = (req.headers.accept ?? '').includes('text/html');
+      if (req.method === 'GET' && wantsHtml && !req.url.startsWith('/api/')) {
+        return reply.sendFile('index.html');
+      }
+      return reply.code(404).send({ error: 'Not found' });
+    });
+  } else {
+    app.log.warn(`Web app folder not found (${config.webDir}); run "pnpm build" to serve the PWA.`);
+  }
   return app;
 }

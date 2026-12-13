@@ -1,7 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { bootstrapDataDir } from '../bootstrap.js';
 import { loadConfig } from '../config.js';
 import { createDb, type Db } from './client.js';
 
@@ -21,7 +21,7 @@ function isMain(): boolean {
 
 if (isMain()) {
   const config = loadConfig();
-  fs.mkdirSync(config.dataDir, { recursive: true });
+  bootstrapDataDir(config);
   const { db, sqlite } = createDb(config.dbPath);
   runMigrations(db);
   sqlite.close();

@@ -20,6 +20,8 @@
     "test:integration": "vitest run --passWithNoTests test/integration/"
   },
   "dependencies": {
+    "@fastify/helmet": "13.2.1",
+    "@fastify/static": "11.0.0",
     "@iadult/shared": "workspace:*",
     "better-sqlite3": "13.2.0",
     "drizzle-orm": "0.45.4",
