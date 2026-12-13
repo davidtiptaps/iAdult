@@ -11,6 +11,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Double-click launches can carry a stale PATH (pnpm lives in %APPDATA%\npm): reload it from Windows.
+$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 $Host.UI.RawUI.WindowTitle = 'iAdult Server'
