@@ -22,10 +22,11 @@ foreach ($c in @(
     (Join-Path $env:ProgramFiles 'nodejs\pnpm.cmd'))) {
   if ($c -and (Test-Path $c)) { $pnpm = $c; break }
 }
-if (-not $pnpm) {
-  Write-Host "pnpm was not found. Looked in: PATH, $env:APPDATA\npm, $env:LOCALAPPDATA\pnpm" -ForegroundColor Red
-  Write-Host "PATH seen by this window:" -ForegroundColor Yellow
-  ($env:Path -split ';') | Where-Object { $_ } | ForEach-Object { Write-Host "  $_" }
+# No pnpm on this account: run the dev tools straight through node (they are installed in the repo).
+$node = (Get-Command node.exe -ErrorAction SilentlyContinue).Source
+if (-not $node) { $node = Join-Path $env:ProgramFiles 'nodejs\node.exe' }
+if (-not $pnpm -and -not (Test-Path $node)) {
+  Write-Host 'Neither pnpm nor node was found. Install Node 22+ from nodejs.org.' -ForegroundColor Red
   if (-not $SelfTest) { Read-Host 'Press Enter to close' }
   exit 1
 }
@@ -110,8 +111,16 @@ function Stop-All {
 }
 
 try {
-  $procs += Start-Child 'server' "`"$pnpm`" --filter @iadult/server dev"
-  $procs += Start-Child 'web' "`"$pnpm`" --filter @iadult/web exec vite --port $WebPort --host 127.0.0.1 $(if ($WebPort -ne 5173) { "--bypass-lock" })"
+  $bypass = if ($WebPort -ne 5173) { '--bypass-lock' } else { '' }
+  if ($pnpm) {
+    $serverCmd = "`"$pnpm`" --filter @iadult/server dev"
+    $webCmd = "`"$pnpm`" --filter @iadult/web exec vite --port $WebPort --host 127.0.0.1 $bypass"
+  } else {
+    $serverCmd = "cd /d `"$repo\apps\server`" && `"$node`" `"$repo\apps\server\node_modules\tsx\dist\cli.mjs`" watch src/server.ts"
+    $webCmd = "cd /d `"$repo\apps\web`" && `"$node`" `"$repo\apps\web\node_modules\vite\bin\vite.js`" --port $WebPort --host 127.0.0.1 $bypass"
+  }
+  $procs += Start-Child 'server' $serverCmd
+  $procs += Start-Child 'web' $webCmd
 
   $ts = Get-Tailscale; $tsAt = Get-Date
   $started = Get-Date
