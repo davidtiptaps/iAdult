@@ -13,6 +13,22 @@ param(
 $ErrorActionPreference = 'Stop'
 # Double-click launches can carry a stale PATH (pnpm lives in %APPDATA%\npm): reload it from Windows.
 $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+# Find pnpm once and call it by full path, so a PATH problem can never hide it.
+$pnpm = $null
+foreach ($c in @(
+    (Get-Command pnpm.cmd -ErrorAction SilentlyContinue).Source,
+    (Join-Path $env:APPDATA 'npm\pnpm.cmd'),
+    (Join-Path $env:LOCALAPPDATA 'pnpm\pnpm.exe'),
+    (Join-Path $env:ProgramFiles 'nodejs\pnpm.cmd'))) {
+  if ($c -and (Test-Path $c)) { $pnpm = $c; break }
+}
+if (-not $pnpm) {
+  Write-Host "pnpm was not found. Looked in: PATH, $env:APPDATA\npm, $env:LOCALAPPDATA\pnpm" -ForegroundColor Red
+  Write-Host "PATH seen by this window:" -ForegroundColor Yellow
+  ($env:Path -split ';') | Where-Object { $_ } | ForEach-Object { Write-Host "  $_" }
+  if (-not $SelfTest) { Read-Host 'Press Enter to close' }
+  exit 1
+}
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 $Host.UI.RawUI.WindowTitle = 'iAdult Server'
@@ -60,7 +76,7 @@ $env:DATA_DIR = $dataDir
 $procs = @()
 function Start-Child([string]$Name, [string]$Cmd) {
   $out = Join-Path $logDir "$Name.log"
-  $p = Start-Process -FilePath 'cmd.exe' -ArgumentList "/c $Cmd > `"$out`" 2>&1" `
+  $p = Start-Process -FilePath 'cmd.exe' -ArgumentList "/c `"$Cmd > `"$out`" 2>&1`"" `
     -WindowStyle Hidden -PassThru
   [IAJob]::Add($p.Handle)
   $p
@@ -94,8 +110,8 @@ function Stop-All {
 }
 
 try {
-  $procs += Start-Child 'server' "pnpm --filter @iadult/server dev"
-  $procs += Start-Child 'web' "pnpm --filter @iadult/web exec vite --port $WebPort --host 127.0.0.1 $(if ($WebPort -ne 5173) { "--bypass-lock" })"
+  $procs += Start-Child 'server' "`"$pnpm`" --filter @iadult/server dev"
+  $procs += Start-Child 'web' "`"$pnpm`" --filter @iadult/web exec vite --port $WebPort --host 127.0.0.1 $(if ($WebPort -ne 5173) { "--bypass-lock" })"
 
   $ts = Get-Tailscale; $tsAt = Get-Date
   $started = Get-Date
