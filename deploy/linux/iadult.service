@@ -1,0 +1,35 @@
+# /etc/systemd/system/iadult.service
+# Assumes: repo (built) in /opt/iadult, data in /var/lib/iadult, settings in /etc/iadult/iadult.env
+[Unit]
+Description=iAdult household server
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=iadult
+Group=iadult
+WorkingDirectory=/opt/iadult
+EnvironmentFile=/etc/iadult/iadult.env
+Environment=NODE_ENV=production
+Environment=APP_ENV=prod
+Environment=DATA_DIR=/var/lib/iadult
+ExecStart=/usr/bin/node /opt/iadult/apps/server/dist/server.js
+Restart=on-failure
+RestartSec=5
+
+# Hardening: the process can only write to its data folder.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/iadult
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

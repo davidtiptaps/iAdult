@@ -205,7 +205,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dev: path.join(repoRoot, '.data'),
     test: path.join(os.tmpdir(), 'iadult-test'),
     staging: STAGING_DATA_DIR,
-    prod: PROD_DATA_DIR,
+    prod: process.platform === 'win32' ? PROD_DATA_DIR : '/var/lib/iadult',
   };
   const dataDir = parsed.data.DATA_DIR ?? defaultDir[appEnv];
   assertDataDirAllowed(dataDir, appEnv);

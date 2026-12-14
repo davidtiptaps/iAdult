@@ -26,10 +26,18 @@ pnpm --filter @iadult/web dev      start the web app on 127.0.0.1:5173
 
 These commands are run by Claude, not by David.
 
-## Data folder
+## Data folder and hosting
 
-Development uses `.data/` inside the repo. Real data lives in `C:\iAdultData` (set up in doc 03).
+All state lives in one `DATA_DIR` (`db/`, `files/`, `keys/`, `backups/`, `logs/`). Development uses `.data/` inside the repo; production uses `C:\iAdultData` on Windows and `/var/lib/iadult` on Linux. Settings come from `.env` (see `.env.example`).
 
-## Coming later
+One server process serves the API (`/api/...`) and the built app. It listens on localhost only and is published to phones with `tailscale serve` (never Funnel).
 
-Windows service, Tailscale and backup setup come in doc 03. Sign-in comes in doc 04.
+| Topic | Doc |
+|---|---|
+| Windows laptop setup, auto-start, sleep/lid hazards | docs/SETUP-WINDOWS.md |
+| Tailscale, phones, second household member | docs/TAILSCALE.md |
+| Backup, restore, doctor | docs/BACKUP-RESTORE.md |
+| Linux server (systemd, Docker, hardening) | docs/SETUP-LINUX.md |
+| Moving laptop to Linux | docs/MIGRATE-LAPTOP-TO-LINUX.md |
+
+Check a running server: `scripts\verify.ps1`. Sign-in comes in doc 04.

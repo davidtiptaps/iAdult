@@ -1,0 +1,21 @@
+# Optional Linux path. Host networking keeps the server on the host's loopback (127.0.0.1:8787),
+# which is where `tailscale serve` on the host points. Nothing is published to the network.
+services:
+  iadult:
+    build: .
+    image: iadult:local
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      PORT: "8787"
+      BIND_ADDRESS: "127.0.0.1"
+      PUBLIC_URL: "${PUBLIC_URL:?set PUBLIC_URL, e.g. https://iadult.your-tailnet.ts.net}"
+      BACKUP_KEEP_DAYS: "30"
+    volumes:
+      - /var/lib/iadult:/var/lib/iadult
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true

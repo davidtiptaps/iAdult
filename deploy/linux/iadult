@@ -1,0 +1,13 @@
+#!/bin/sh
+# iadult backup | restore <folder> [--replace] | doctor | update
+# Installed as /usr/local/bin/iadult. Runs as the iadult user with the service's settings.
+set -eu
+APP=/opt/iadult
+run_cli() {
+  set -a; . /etc/iadult/iadult.env; set +a
+  APP_ENV=prod DATA_DIR=/var/lib/iadult exec sudo -E -u iadult /usr/bin/node "$APP/apps/server/dist/cli.js" "$@"
+}
+case "${1:-}" in
+  update) exec sh "$APP/deploy/linux/update.sh" ;;
+  *) run_cli "$@" ;;
+esac
