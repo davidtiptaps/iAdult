@@ -9,7 +9,11 @@ function pad(n: number): string {
 }
 
 /** One file per day (iadult-YYYY-MM-DD.log), older than KEEP_LOG_FILES days removed at start. */
-export function createLogStream(logDir: string, echoToConsole: boolean, now = new Date()): Writable {
+export function createLogStream(
+  logDir: string,
+  echoToConsole: boolean,
+  now = new Date(),
+): Writable {
   fs.mkdirSync(logDir, { recursive: true });
   const name = `iadult-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.log`;
   const file = fs.createWriteStream(path.join(logDir, name), { flags: 'a' });

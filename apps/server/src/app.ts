@@ -10,6 +10,7 @@ import { runMigrations } from './db/migrate.js';
 import { ensureOwner } from './db/seed.js';
 import { healthRoutes } from './routes/health.js';
 import { itemRoutes } from './routes/items.js';
+import { startScheduler, type SchedulerState } from './scheduler.js';
 import { API_VERSION, readVersion } from './version.js';
 
 export interface BuildAppOptions {
@@ -19,6 +20,8 @@ export interface BuildAppOptions {
   clock?: Clock;
   /** Where structured logs go (file + console). Without it Fastify's default console logger is used. */
   logStream?: Writable;
+  /** Start the nightly backup timer (the real server does; tests do not). */
+  scheduler?: boolean;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'registerSW.js', 'manifest.webmanifest']);
@@ -28,6 +31,7 @@ export function buildApp({
   config: overrides,
   clock = systemClock,
   logStream,
+  scheduler = false,
 }: BuildAppOptions): FastifyInstance {
   const config: Config = { ...loadConfig(), ...overrides, dbPath };
   const { db, sqlite } = createDb(dbPath, config.appEnv);
@@ -85,7 +89,33 @@ export function buildApp({
     });
   }
 
-  const state = { lastBackupAt: null, schedulerLastTick: null, queueDepth: 0 };
+  // Reject clients built for another API version, with a message the app can show.
+  app.addHook('onRequest', (req, reply, done) => {
+    const sent = req.headers['x-api-version'];
+    if (req.url.startsWith('/api/') && sent !== undefined && String(sent) !== String(API_VERSION)) {
+      void reply.code(426).send({
+        error: 'client_too_old',
+        message: 'This app is out of date. Close it and reopen it to update.',
+        serverApiVersion: API_VERSION,
+      });
+      return;
+    }
+    done();
+  });
+
+  const state: SchedulerState = {
+    lastBackupAt: null,
+    lastBackupBytes: null,
+    lastBackupError: null,
+    schedulerLastTick: null,
+    queueDepth: 0,
+  };
+  if (scheduler) {
+    const job = startScheduler(sqlite, config, state, app.log);
+    app.addHook('onClose', () => {
+      job.stop();
+    });
+  }
   const health = { sqlite, version: readVersion(), appEnv: config.appEnv, state };
   healthRoutes(app, health);
   void app.register(

@@ -42,7 +42,9 @@ describe('config validation', () => {
     expect(() =>
       loadConfig({ APP_ENV: 'test', PUBLIC_URL: 'http://tiptap.example.ts.net' }),
     ).toThrow(/PUBLIC_URL/);
-    expect(() => loadConfig({ APP_ENV: 'test', SESSION_SECRET: 'short' })).toThrow(/SESSION_SECRET/);
+    expect(() => loadConfig({ APP_ENV: 'test', SESSION_SECRET: 'short' })).toThrow(
+      /SESSION_SECRET/,
+    );
   });
   it('accepts a valid tailnet setup and applies defaults', () => {
     const c = loadConfig({
@@ -62,7 +64,8 @@ describe('bootstrapDataDir', () => {
     const dataDir = path.join(tempDir(), 'data');
     const config = loadConfig({ APP_ENV: 'test', DATA_DIR: dataDir });
     const first = bootstrapDataDir(config);
-    for (const d of Object.values(dataPaths(dataDir))) expect(fs.statSync(d).isDirectory()).toBe(true);
+    for (const d of Object.values(dataPaths(dataDir)))
+      expect(fs.statSync(d).isDirectory()).toBe(true);
     expect(first.created).toEqual(['session secret', 'VAPID keys']);
     expect(first.sessionSecret).toHaveLength(64);
     expect(Buffer.from(first.vapid.publicKey, 'base64url')).toHaveLength(65);

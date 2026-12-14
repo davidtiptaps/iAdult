@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { buildApp } from './app.js';
 import { bootstrapDataDir } from './bootstrap.js';
 import { dataPaths, loadConfig } from './config.js';
+import { preMigrationBackup } from './backup.js';
 import { loadDotenvFile } from './dotenv.js';
 import { createLogStream } from './logging.js';
 
@@ -21,8 +22,11 @@ loadDotenvFile(path.join(config.dataDir, '.env'));
 config = loadConfig();
 
 const secrets = bootstrapDataDir(config);
+const preCopy = preMigrationBackup(config);
+if (preCopy) console.log(`Database copied before migrating: ${preCopy}`);
 const logStream = createLogStream(dataPaths(config.dataDir).logs, true);
 const app = buildApp({
+  scheduler: true,
   dbPath: config.dbPath,
   config: { ...config, sessionSecret: secrets.sessionSecret },
   logStream,

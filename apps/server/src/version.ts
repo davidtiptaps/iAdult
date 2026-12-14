@@ -15,5 +15,4 @@ export function readVersion(): string {
   }
 }
 
-/** Bumped only when the HTTP API changes in a way old clients cannot use. */
-export const API_VERSION = 1;
+export { API_VERSION } from '@iadult/shared';

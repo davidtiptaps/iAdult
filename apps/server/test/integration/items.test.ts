@@ -34,10 +34,14 @@ describe('items CRUD', () => {
 
     const del = await app.inject({ method: 'DELETE', url: `/api/items/${item.id}` });
     expect(del.statusCode).toBe(204);
-    expect((await app.inject({ method: 'GET', url: `/api/items/${item.id}` })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: `/api/items/${item.id}` })).statusCode).toBe(
+      404,
+    );
     const list = await app.inject({ method: 'GET', url: '/api/items' });
     expect(list.json()).toEqual([]);
-    expect((await app.inject({ method: 'DELETE', url: `/api/items/${item.id}` })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'DELETE', url: `/api/items/${item.id}` })).statusCode).toBe(
+      404,
+    );
   });
 
   it('stamps timestamps from the injected clock', async () => {

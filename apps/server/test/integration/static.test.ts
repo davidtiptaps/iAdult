@@ -39,7 +39,11 @@ describe('static PWA hosting', () => {
     });
     expect(spa.statusCode).toBe(200);
     expect(spa.body).toContain('iAdult');
-    const api = await app.inject({ method: 'GET', url: '/api/nope', headers: { accept: 'text/html' } });
+    const api = await app.inject({
+      method: 'GET',
+      url: '/api/nope',
+      headers: { accept: 'text/html' },
+    });
     expect(api.statusCode).toBe(404);
     const json = await app.inject({ method: 'GET', url: '/missing.js' });
     expect(json.statusCode).toBe(404);
@@ -50,5 +54,25 @@ describe('static PWA hosting', () => {
     expect(res.statusCode).toBe(200);
     const v = await app.inject({ method: 'GET', url: '/api/version' });
     expect(v.json()).toMatchObject({ api: 1 });
+  });
+});
+
+describe('API version check', () => {
+  it('rejects a client built for another API version with a clear message', async () => {
+    const app = buildApp({ dbPath: ':memory:' });
+    const old = await app.inject({
+      method: 'GET',
+      url: '/api/items',
+      headers: { 'x-api-version': '0' },
+    });
+    expect(old.statusCode).toBe(426);
+    expect(old.json().message).toContain('out of date');
+    const ok = await app.inject({
+      method: 'GET',
+      url: '/api/items',
+      headers: { 'x-api-version': '1' },
+    });
+    expect(ok.statusCode).toBe(200);
+    await app.close();
   });
 });
