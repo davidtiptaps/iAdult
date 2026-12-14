@@ -15,7 +15,17 @@ export interface Config {
   dataDir: string;
   dbPath: string;
   port: number;
+  /** Always a loopback address: Tailscale Serve is the only way in. */
   host: string;
+  /** https://<machine>.<tailnet>.ts.net, used for the Host check and (later) links. */
+  publicUrl: string | undefined;
+  sessionSecret: string | undefined;
+  backupKeepDays: number;
+  backupMirrorDir: string | undefined;
+  timezone: string;
+  logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
+  /** Built PWA folder served by the same process. */
+  webDir: string;
   householdId: string;
   userId: string;
   serverDeviceId: string;
@@ -33,6 +43,20 @@ const envSchema = z.object({
   APP_ENV: z.enum(APP_ENVS).default('dev'),
   DATA_DIR: z.string().min(1).optional(),
   PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  BIND_ADDRESS: z.enum(['127.0.0.1', '::1', 'localhost']).default('127.0.0.1'),
+  PUBLIC_URL: z
+    .string()
+    .url()
+    .refine((u) => u.startsWith('https://') || u.startsWith('http://localhost'), {
+      message: 'must be an https:// URL (Tailscale Serve provides it)',
+    })
+    .optional(),
+  SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+  BACKUP_KEEP_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
+  BACKUP_MIRROR_DIR: z.string().min(1).optional(),
+  TIMEZONE: z.string().min(1).optional(),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  WEB_DIR: z.string().min(1).optional(),
 });
 
 const DEFAULT_PORTS: Record<AppEnv, number> = { dev: 8787, test: 8787, staging: 8788, prod: 8787 };
@@ -146,11 +170,31 @@ export function assertDataDirAllowed(dir: string, appEnv: AppEnv, roots?: readon
   }
 }
 
+/** Folders inside DATA_DIR. Everything the server needs to restore itself lives here. */
+export function dataPaths(dataDir: string) {
+  const j = dataDir.includes('\\') && !dataDir.includes('/') ? path.win32 : path;
+  return {
+    db: j.join(dataDir, 'db'),
+    files: j.join(dataDir, 'files'),
+    backups: j.join(dataDir, 'backups'),
+    keys: j.join(dataDir, 'keys'),
+    logs: j.join(dataDir, 'logs'),
+  };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = envSchema.safeParse({
     APP_ENV: env.APP_ENV || undefined,
     DATA_DIR: env.DATA_DIR || undefined,
     PORT: env.PORT || undefined,
+    BIND_ADDRESS: env.BIND_ADDRESS || undefined,
+    PUBLIC_URL: env.PUBLIC_URL || undefined,
+    SESSION_SECRET: env.SESSION_SECRET || undefined,
+    BACKUP_KEEP_DAYS: env.BACKUP_KEEP_DAYS || undefined,
+    BACKUP_MIRROR_DIR: env.BACKUP_MIRROR_DIR || undefined,
+    TIMEZONE: env.TIMEZONE || undefined,
+    LOG_LEVEL: env.LOG_LEVEL || undefined,
+    WEB_DIR: env.WEB_DIR || undefined,
   });
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
@@ -161,7 +205,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dev: path.join(repoRoot, '.data'),
     test: path.join(os.tmpdir(), 'iadult-test'),
     staging: STAGING_DATA_DIR,
-    prod: PROD_DATA_DIR,
+    prod: process.platform === 'win32' ? PROD_DATA_DIR : '/var/lib/iadult',
   };
   const dataDir = parsed.data.DATA_DIR ?? defaultDir[appEnv];
   assertDataDirAllowed(dataDir, appEnv);
@@ -169,9 +213,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     appEnv,
     dataDir,
-    dbPath: joined.join(dataDir, 'iadult.db'),
+    dbPath: joined.join(dataDir, 'db', 'iadult.sqlite'),
     port: parsed.data.PORT ?? DEFAULT_PORTS[appEnv],
-    host: '127.0.0.1',
+    host: parsed.data.BIND_ADDRESS,
+    publicUrl: parsed.data.PUBLIC_URL?.replace(/\/+$/, ''),
+    sessionSecret: parsed.data.SESSION_SECRET,
+    backupKeepDays: parsed.data.BACKUP_KEEP_DAYS,
+    backupMirrorDir: parsed.data.BACKUP_MIRROR_DIR,
+    timezone: parsed.data.TIMEZONE ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    logLevel: parsed.data.LOG_LEVEL,
+    webDir: parsed.data.WEB_DIR ?? path.join(repoRoot, 'apps', 'web', 'dist'),
     householdId: FIXED_HOUSEHOLD_ID,
     userId: FIXED_USER_ID,
     serverDeviceId: SERVER_DEVICE_ID,

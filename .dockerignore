@@ -1,0 +1,9 @@
+node_modules
+**/node_modules
+.git
+.data
+.env
+**/dist
+e2e
+tasks
+docs/mockups

@@ -26,7 +26,7 @@ describe('loadConfig', () => {
     const s = loadConfig({ APP_ENV: 'staging' });
     expect(s.dataDir).toBe('C:\\iAdultData-staging');
     expect(s.port).toBe(8788);
-    expect(s.dbPath).toBe('C:\\iAdultData-staging\\iadult.db');
+    expect(s.dbPath).toBe('C:\\iAdultData-staging\\db\\iadult.sqlite');
     const p = loadConfig({ APP_ENV: 'prod' });
     expect(p.dataDir).toBe('C:\\iAdultData');
     expect(p.port).toBe(8787);

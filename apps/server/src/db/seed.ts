@@ -1,7 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixedClock, seededRandom } from '@iadult/shared/testing';
+import { bootstrapDataDir } from '../bootstrap.js';
 import { isProtectedDataDir, loadConfig, type Config } from '../config.js';
 import { createDb, type Db } from './client.js';
 import { runMigrations } from './migrate.js';
@@ -115,7 +115,7 @@ function isMain(): boolean {
 
 if (isMain()) {
   const config = loadConfig();
-  fs.mkdirSync(config.dataDir, { recursive: true });
+  bootstrapDataDir(config);
   const { db, sqlite } = createDb(config.dbPath);
   runMigrations(db);
   seed(db, config);
