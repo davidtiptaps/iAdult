@@ -7,7 +7,7 @@ import { authorize, canSeeItem, canSeeSensitive, type ItemResource } from '../au
 import { AuthService, requireAuth, type Auth } from '../auth/service.js';
 import type { Config } from '../config.js';
 import { files, itemAccess, items } from '../db/schema.js';
-import { readBytes, storeBytes } from '../services/files.js';
+import { getThumbnail, readBytes, storeBytes } from '../services/files.js';
 
 /** What may be uploaded and how it is served back. Anything else is stored and served as a download only. */
 const INLINE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf']);
@@ -84,6 +84,16 @@ export function fileRoutes(app: FastifyInstance, svc: AuthService, config: Confi
       return canSeeItem(a.actor, res);
     });
   }
+
+  app.get('/files/:id/thumb', { preHandler: auth }, async (req, reply) => {
+    const p = z.object({ id: Id }).safeParse(req.params);
+    if (!p.success) return reply.code(404).send({ error: 'Not Found' });
+    const row = db.select().from(files).where(eq(files.id, p.data.id)).get();
+    if (!row || !canOpen(req.auth!, row)) return reply.code(404).send({ error: 'Not Found' });
+    const thumb = await getThumbnail(config.dataDir, config.filesKey, row.storedHash, row.mime, row.sensitive);
+    if (!thumb) return reply.code(404).send({ error: 'Not Found' });
+    return reply.header('content-type', 'image/jpeg').header('x-content-type-options', 'nosniff').header('cache-control', 'private, max-age=86400').send(thumb);
+  });
 
   app.get('/files/:id', { preHandler: auth }, (req, reply) => {
     const p = z.object({ id: Id }).safeParse(req.params);

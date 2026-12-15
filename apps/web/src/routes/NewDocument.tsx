@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Camera, FileUp } from 'lucide-react';
 import { DOC_CATEGORIES } from '@iadult/shared';
 import { useMe } from '../lib/auth';
-import { prepareUpload } from '../lib/imaging';
+import { photosToPdf, prepareUpload } from '../lib/imaging';
 import { createDocument } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
 import { syncNow } from '../lib/store/sync';
@@ -31,6 +31,18 @@ export function NewDocument() {
     const prepared = await Promise.all([...list].map(prepareUpload));
     setFiles((f) => [...f, ...prepared]);
     if (!title) setTitle(prepared[0]!.name.replace(/\.[^.]+$/, ''));
+    setBusy(false);
+  };
+  const photos = files.filter((f) => f.mime.startsWith('image/'));
+  const combine = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const pdf = await photosToPdf(photos.map((p) => p.blob), title || photos[0]!.name);
+      setFiles((f) => [...f.filter((x) => !x.mime.startsWith('image/')), pdf]);
+    } catch {
+      setError('Could not combine those photos. Try again with fewer or smaller photos.');
+    }
     setBusy(false);
   };
   const save = async (e: FormEvent) => {
@@ -69,6 +81,11 @@ export function NewDocument() {
           <p className="text-sm text-ink-2" role="status">
             {busy ? 'Preparing…' : files.length ? `${files.length} ${files.length === 1 ? 'file' : 'files'} ready: ${files.map((f) => f.name).join(', ')}` : 'No file chosen yet'}
           </p>
+          {photos.length > 1 && (
+            <SecondaryButton onClick={() => void combine()}>
+              Combine {photos.length} photos into one PDF
+            </SecondaryButton>
+          )}
         </Card>
         <label className="block">
           <span className="mb-1 block font-medium">Name</span>

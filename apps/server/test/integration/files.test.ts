@@ -147,3 +147,21 @@ describe('expiry reminders', () => {
     expect(await kinds()).toBe(2);
   });
 });
+
+describe('thumbnails', () => {
+  it('makes a small JPEG for a photo, and none for a PDF or a sensitive file', async () => {
+    const sharp = (await import('sharp')).default;
+    const png = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#c33' } }).png().toBuffer();
+    const img = (await owner.upload('/files?name=a.png', png, 'image/png')).json();
+    const t = await owner.api(`/files/${img.id}/thumb`);
+    expect(t.statusCode).toBe(200);
+    expect(t.headers['content-type']).toBe('image/jpeg');
+    const meta = await sharp(t.rawPayload).metadata();
+    expect(Math.max(meta.width ?? 0, meta.height ?? 0)).toBeLessThanOrEqual(240);
+    expect((await owner.api(`/files/${img.id}/thumb`)).statusCode).toBe(200); // served from cache
+    const pdf = (await upload(owner, PLAIN)).json();
+    expect((await owner.api(`/files/${pdf.id}/thumb`)).statusCode).toBe(404);
+    const secret = (await owner.upload('/files?name=s.png&sensitive=1', png, 'image/png')).json();
+    expect((await owner.api(`/files/${secret.id}/thumb`)).statusCode).toBe(404);
+  });
+});

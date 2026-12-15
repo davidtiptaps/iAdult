@@ -6,6 +6,7 @@ import { store } from '../lib/store/db';
 /** A small preview: the picture itself for photos, an icon for PDFs and locked documents. */
 export function FilePreview({ file, sensitive }: { file?: FileMeta; sensitive: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!file || sensitive || !file.mime.startsWith('image/')) return;
     if (file.id.startsWith('tmp-')) {
@@ -20,9 +21,11 @@ export function FilePreview({ file, sensitive }: { file?: FileMeta; sensitive: b
         if (made) URL.revokeObjectURL(made);
       };
     }
-    setUrl(`/api/files/${file.id}`);
+    // The small server-made thumbnail; if it fails (offline, not an image the server can shrink) fall back to the icon.
+    setFailed(false);
+    setUrl(`/api/files/${file.id}/thumb`);
   }, [file, sensitive]);
-  if (url) return <img src={url} alt="" loading="lazy" className="size-full object-cover" />;
+  if (url && !failed) return <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} className="size-full object-cover" />;
   const Icon = sensitive ? Lock : FileText;
   return <Icon size={28} strokeWidth={1.8} className="text-ink-2" aria-hidden="true" />;
 }

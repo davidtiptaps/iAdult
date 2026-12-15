@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
 import { dataPaths } from '../config.js';
 
 const sha256 = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
@@ -46,4 +47,26 @@ export function readBytes(dataDir: string, key: Buffer | undefined, storedHash: 
   if (!sensitive) return raw;
   if (!key) throw new Error('No encryption key is configured');
   return decryptBytes(key, raw);
+}
+
+const THUMB_SIDE = 240;
+const THUMB_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+
+/**
+ * A small JPEG preview of an image, made once and kept next to the file as <storedHash>.thumb.
+ * Sensitive files and non-images (PDFs) get none: the client shows an icon instead.
+ */
+export async function getThumbnail(dataDir: string, key: Buffer | undefined, storedHash: string, mime: string, sensitive: boolean): Promise<Buffer | null> {
+  if (sensitive || !THUMB_TYPES.has(mime)) return null;
+  const cache = `${filePath(dataDir, storedHash)}.thumb`;
+  if (fs.existsSync(cache)) return fs.readFileSync(cache);
+  const src = readBytes(dataDir, key, storedHash, false);
+  if (!src) return null;
+  try {
+    const out = await sharp(src).rotate().resize(THUMB_SIDE, THUMB_SIDE, { fit: 'cover' }).jpeg({ quality: 70 }).toBuffer();
+    fs.writeFileSync(cache, out, { mode: 0o600 });
+    return out;
+  } catch {
+    return null;
+  }
 }
