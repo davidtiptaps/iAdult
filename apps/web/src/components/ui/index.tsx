@@ -392,13 +392,18 @@ export function BottomBar() {
 export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
+  // Keep the latest onClose in a ref so callers passing a fresh function each render
+  // do not re-run the focus effect (which stole focus from inputs and closed the iOS keyboard).
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
-    ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const el = ref.current;
+    if (el && !el.contains(document.activeElement)) el.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-30 flex items-end bg-black/40" onClick={onClose}>
