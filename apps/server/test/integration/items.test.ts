@@ -72,3 +72,26 @@ describe('items CRUD (signed in as the Owner)', () => {
     expect((await c.patch(`/items/${id}`, { title: 'x' })).statusCode).toBe(404);
   });
 });
+
+describe('secret custom fields at rest', () => {
+  it('stores Secret values encrypted and returns them as plain text', async () => {
+    const { randomBytes } = await import('node:crypto');
+    const key = randomBytes(32);
+    const h = harness({ filesKey: key });
+    const c = await setupOwner(h);
+    const def = (await c.post('/items', { type: 'fielddef', title: 'Alarm code', data: { entityType: 'home', kind: 'secret' } })).json();
+    const plain = (await c.post('/items', { type: 'home', title: 'House', custom: { [def.id]: 'hunter2', other: 'visible' } })).json();
+    expect(plain.custom[def.id]).toBe('hunter2');
+    const { items } = await import('../../src/db/schema.js');
+    const { eq } = await import('drizzle-orm');
+    const stored = h.svc.db.select().from(items).where(eq(items.id, plain.id)).get()!;
+    expect(String(stored.custom[def.id])).toMatch(/^enc1:/);
+    expect(JSON.stringify(stored.custom)).not.toContain('hunter2');
+    expect(stored.custom.other).toBe('visible');
+    const upd = (await c.patch(`/items/${plain.id}`, { custom: { [def.id]: 'new-pass' } })).json();
+    expect(upd.custom[def.id]).toBe('new-pass');
+    expect(JSON.stringify(h.svc.db.select().from(items).where(eq(items.id, plain.id)).get()!.custom)).not.toContain('new-pass');
+    expect((await c.api(`/items/${plain.id}`)).json().custom[def.id]).toBe('new-pass');
+    await h.app.close();
+  });
+});

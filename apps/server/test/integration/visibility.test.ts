@@ -196,6 +196,17 @@ describe('assignment and notifications', () => {
     expect((await owner.api('/me/notifications')).json().some((n: { kind: string; itemId: string }) => n.kind === 'overdue' && n.itemId === it.id)).toBe(true);
   });
 
+  it('escalates to the Owner once an item is overdue by N days, once', async () => {
+    const it = await mk(sam, { title: 'Tax return', assigneeId: ids.teen, data: { dueDate: '2026-12-13' } });
+    await runHousekeeping(h.svc);
+    const kinds = async () => (await owner.api('/me/notifications')).json().filter((n: { kind: string; itemId: string }) => n.itemId === it.id).map((n: { kind: string }) => n.kind);
+    expect(await kinds()).not.toContain('escalation');
+    h.clock.advance(2 * 86_400_000);
+    expect((await runHousekeeping(h.svc)).escalated).toBe(1);
+    expect(await kinds()).toContain('escalation');
+    expect((await runHousekeeping(h.svc)).escalated).toBe(0);
+  });
+
   it('rotation alternates weekly between the chosen people', async () => {
     const it = await mk(sam, { title: 'Recycling', rotation: { userIds: [ids.sam, ids.teen] } });
     const w1 = (await sam.api(`/items/${it.id}`)).json().assigneeId;

@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import { PURGE_GRACE_MS } from '../routes/people.js';
 import type { AuthService } from '../auth/service.js';
 import { devices, itemAccess, items, notifications, passkeys, sessions, users } from '../db/schema.js';
-import { reminderRule, type Item } from '@iadult/shared';
+import { daysBetween, reminderRule, type Item } from '@iadult/shared';
 import { audit } from './audit.js';
 import { effectiveAssignee } from './assignment.js';
 import { notify } from './notifications.js';
@@ -13,7 +13,7 @@ const WARN_BEFORE_MS = 7 * 86_400_000;
  * Periodic jobs: warn the Owner before a deleted person's private items are removed, remove them
  * after the 30-day grace, and send overdue notices (assignee and, more quietly, watchers).
  */
-export async function runHousekeeping(svc: AuthService): Promise<{ purged: number; overdue: number }> {
+export async function runHousekeeping(svc: AuthService): Promise<{ purged: number; overdue: number; escalated: number }> {
   const { db } = svc;
   const now = svc.now();
   const nowIso = now.toISOString();
@@ -62,6 +62,7 @@ export async function runHousekeeping(svc: AuthService): Promise<{ purged: numbe
 
   // Overdue notices, once per item and person.
   let overdue = 0;
+  let escalated = 0;
   const today = nowIso.slice(0, 10);
   const open = db.select().from(items).where(and(isNull(items.deletedAt), isNull(items.archivedAt), lte(items.createdAt, nowIso))).all();
   const activeIds = new Set(db.select({ id: users.id }).from(users).where(eq(users.status, 'active')).all().map((x) => x.id));
@@ -91,6 +92,29 @@ export async function runHousekeeping(svc: AuthService): Promise<{ purged: numbe
       });
       if (id) overdue += 1;
     }
+    // Escalation: once overdue by N days, tell the Owner (or the watchers), once per item and person.
+    const { escalationDays, escalationTo } = svc.config;
+    if (escalationDays > 0 && daysBetween(due, today) >= escalationDays) {
+      const heard = escalationTo === 'owner' ? owners.map((o) => o.id) : it.watcherIds.filter((w) => activeIds.has(w));
+      for (const uid of heard) {
+        const sent = db
+          .select({ id: notifications.id })
+          .from(notifications)
+          .where(and(eq(notifications.userId, uid), eq(notifications.kind, 'escalation'), eq(notifications.itemId, it.id)))
+          .get();
+        if (sent) continue;
+        const showTitle = it.visibility === 'household' || uid === it.userId;
+        const id = await notify(db, svc.push, now, svc.config.timezone, {
+          userId: uid,
+          kind: 'escalation',
+          category: 'overdue',
+          title: showTitle ? `Still overdue: ${it.title}` : 'Something is still overdue',
+          body: `Overdue by ${daysBetween(due, today)} days.`,
+          itemId: it.id,
+        });
+        if (id) escalated += 1;
+      }
+    }
   }
-  return { purged, overdue };
+  return { purged, overdue, escalated };
 }

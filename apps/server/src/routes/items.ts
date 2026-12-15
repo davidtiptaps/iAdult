@@ -10,6 +10,7 @@ import { accessTombstones, itemAccess, items, users } from '../db/schema.js';
 import { audit } from '../services/audit.js';
 import { effectiveAssignee } from '../services/assignment.js';
 import { notify } from '../services/notifications.js';
+import { openCustom, sealCustom, secretFieldIds } from '../services/secrets.js';
 
 type Row = typeof items.$inferSelect;
 
@@ -30,7 +31,7 @@ const forbidden = (reply: FastifyReply) =>
 export function itemRoutes(
   app: FastifyInstance,
   svc: AuthService,
-  _config: Config,
+  config: Config,
   clock: Clock,
 ): void {
   const { db } = svc;
@@ -49,6 +50,7 @@ export function itemRoutes(
   function toItem(row: Row, shared: ReturnType<typeof sharedWithOf>, now: Date, active: Set<string>): Item {
     return {
       ...row,
+      custom: openCustom(row.custom, config.filesKey),
       ownerId: row.userId,
       assigneeId: effectiveAssignee(row.assigneeId, row.rotation, now, (id) => active.has(id)),
       rotation: row.rotation ?? null,
@@ -202,7 +204,7 @@ export function itemRoutes(
         tags: b.data.tags,
         status: b.data.status ?? null,
         data: b.data.data,
-        custom: b.data.custom,
+        custom: sealCustom(b.data.custom, secretFieldIds(db, a.user.householdId), config.filesKey) as typeof b.data.custom,
         pinned: b.data.pinned,
         createdAt: now,
         updatedAt: now,
@@ -279,6 +281,7 @@ export function itemRoutes(
     const before = whoCanSee(l.row, l.shared, l.now, l.active);
     const prevAssignee = l.res.assigneeId ?? null;
     const { sharedWith, ...rest } = b.data;
+    if (rest.custom) rest.custom = sealCustom(rest.custom, secretFieldIds(db, a.user.householdId), config.filesKey) as typeof rest.custom;
     const nowIso = clock.now().toISOString();
     const row = db
       .update(items)
