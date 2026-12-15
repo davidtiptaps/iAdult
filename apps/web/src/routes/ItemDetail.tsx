@@ -4,6 +4,7 @@ import { useMe } from '../lib/auth';
 import { useItem } from '../lib/store/hooks';
 import { deleteItem, updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
+import { DocumentSection } from './DocumentSection';
 import { Card, EmptyState, fieldCls, Header, Page, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
 
 const VIS: Record<string, string> = { household: 'Everyone in the household', private: 'Only me', shared: 'People I chose' };
@@ -47,6 +48,7 @@ export function ItemDetail() {
             onBlur={() => title.trim() && title !== item.title && void updateItem(user, item.id, { title: title.trim() })}
           />
         </label>
+        {item.type !== 'document' && (
         <label className="block">
           <span className="mb-1 block text-sm text-ink-2">Due date</span>
           <input
@@ -60,6 +62,7 @@ export function ItemDetail() {
             }}
           />
         </label>
+        )}
         <label className="block">
           <span className="mb-1 block text-sm text-ink-2">Notes</span>
           <textarea
@@ -78,6 +81,7 @@ export function ItemDetail() {
           <Toggle checked={item.pinned} label="Pin to Today" onChange={(v) => void updateItem(user, item.id, { pinned: v })} />
         </div>
       </Card>
+      {item.type === 'document' && <DocumentSection item={item} user={user} canEdit={canEdit} />}
       {canEdit && (
         <SecondaryButton
           danger

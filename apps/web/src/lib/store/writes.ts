@@ -1,4 +1,4 @@
-import { formatHlc, tickHlc, parseHlc, type HlcState, type Item, type ItemCreate, type ItemUpdate } from '@iadult/shared';
+import { formatHlc, tickHlc, parseHlc, renewDocument, type FileMeta, type HlcState, type Item, type ItemCreate, type ItemUpdate } from '@iadult/shared';
 import { v7 as uuidv7 } from 'uuid';
 import { store } from './db';
 
@@ -86,4 +86,54 @@ export async function deleteItem(user: LocalUser, id: string): Promise<void> {
     await db.items.put({ ...cur, deletedAt: new Date().toISOString() });
     await db.outbox.add({ mutationId: uuidv7(), op: 'delete', itemId: id, hlc });
   });
+}
+
+export interface NewDocument {
+  title: string;
+  category: string;
+  expiresAt?: string;
+  sensitive: boolean;
+  visibility: 'household' | 'private';
+  files: Array<{ blob: Blob; name: string; mime: string }>;
+}
+
+/** Saves a document and its files on the phone; the files upload when there is a connection. */
+export async function createDocument(user: LocalUser, doc: NewDocument): Promise<Item> {
+  const db = store();
+  const metas: FileMeta[] = [];
+  for (const f of doc.files) {
+    const tempId = `tmp-${uuidv7()}`;
+    await db.pendingFiles.put({ tempId, blob: f.blob, name: f.name, mime: f.mime, sensitive: doc.sensitive });
+    metas.push({ id: tempId, name: f.name, mime: f.mime, size: f.blob.size });
+  }
+  return createItem(user, {
+    type: 'document',
+    title: doc.title,
+    status: 'open',
+    sensitive: doc.sensitive,
+    visibility: doc.visibility,
+    data: {
+      category: doc.category,
+      ...(doc.expiresAt ? { expiresAt: doc.expiresAt } : {}),
+      fileIds: metas.map((m) => m.id),
+      files: metas as never,
+    },
+  });
+}
+
+/** Replaces a document's files and expiry; the old version is kept in its history. */
+export async function renewDocumentLocal(
+  user: LocalUser,
+  item: Item,
+  next: { files: Array<{ blob: Blob; name: string; mime: string }>; expiresAt: string },
+  today: string,
+): Promise<void> {
+  const db = store();
+  const metas: FileMeta[] = [];
+  for (const f of next.files) {
+    const tempId = `tmp-${uuidv7()}`;
+    await db.pendingFiles.put({ tempId, blob: f.blob, name: f.name, mime: f.mime, sensitive: item.sensitive });
+    metas.push({ id: tempId, name: f.name, mime: f.mime, size: f.blob.size });
+  }
+  await updateItem(user, item.id, { data: renewDocument(item.data, { files: metas, expiresAt: next.expiresAt }, today) as never });
 }

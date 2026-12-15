@@ -7,3 +7,4 @@ export * from './clock.js';
 export * from './api-version.js';
 export * from './links.js';
 export * from './reminders.js';
+export * from './documents.js';

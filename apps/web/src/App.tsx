@@ -3,6 +3,7 @@ import { BottomBar } from './components/ui';
 import { StoreProvider } from './components/StoreProvider';
 import { Docs } from './routes/Docs';
 import { ItemDetail } from './routes/ItemDetail';
+import { NewDocument } from './routes/NewDocument';
 import { AppLock } from './components/AppLock';
 import { useMe, useSetupStatus } from './lib/auth';
 import { Today } from './routes/Today';
@@ -66,6 +67,7 @@ export function App() {
           <Route path="/add" element={<Add />} />
           <Route path="/search" element={<Search />} />
           <Route path="/docs" element={<Docs />} />
+          <Route path="/docs/new" element={<NewDocument />} />
           <Route path="/settings" element={<div className="px-4 py-6"><Settings /></div>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

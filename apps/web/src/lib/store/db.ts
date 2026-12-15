@@ -4,6 +4,15 @@ import type { Item, SyncMutation } from '@iadult/shared';
 export interface OutboxRow extends SyncMutation {
   seq?: number;
 }
+export interface PendingFile {
+  tempId: string;
+  blob: Blob;
+  name: string;
+  mime: string;
+  sensitive: boolean;
+  /** Set when the server refused the file (too large, not allowed); it is not retried. */
+  error?: string;
+}
 export interface MetaRow {
   key: string;
   value: unknown;
@@ -14,6 +23,7 @@ export class LocalDb extends Dexie {
   items!: Table<Item, string>;
   outbox!: Table<OutboxRow, number>;
   meta!: Table<MetaRow, string>;
+  pendingFiles!: Table<PendingFile, string>;
 
   constructor(name: string) {
     super(name);
@@ -22,6 +32,7 @@ export class LocalDb extends Dexie {
       outbox: '++seq, mutationId, itemId',
       meta: 'key',
     });
+    this.version(2).stores({ pendingFiles: 'tempId' });
   }
 }
 

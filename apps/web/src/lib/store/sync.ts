@@ -1,5 +1,5 @@
 import type { Item, SyncResult } from '@iadult/shared';
-import { api, ApiError } from '../api';
+import { api, apiFetch, ApiError } from '../api';
 import { store } from './db';
 
 export type SyncState = 'synced' | 'syncing' | 'offline';
@@ -40,6 +40,8 @@ async function run(): Promise<void> {
   const db = store();
   setState('syncing');
   try {
+    // 0. Upload files saved while offline, so the items that point at them carry real file ids.
+    await uploadPending();
     // 1. Push the queue in order.
     for (;;) {
       const batch = await db.outbox.orderBy('seq').limit(50).toArray();
@@ -93,4 +95,41 @@ export function startAutoSync(): () => void {
     document.removeEventListener('visibilitychange', onVisible);
     window.clearInterval(timer);
   };
+}
+
+/** Rewrites a placeholder file id to the real one in local items and in queued changes. */
+export async function replaceTempId(tempId: string, realId: string): Promise<void> {
+  const db = store();
+  const swap = <T,>(v: T): T => JSON.parse(JSON.stringify(v).split(tempId).join(realId)) as T;
+  await db.transaction('rw', db.items, db.outbox, async () => {
+    for (const it of await db.items.toArray()) {
+      if (JSON.stringify(it.data).includes(tempId)) await db.items.put({ ...it, data: swap(it.data) });
+    }
+    for (const m of await db.outbox.toArray()) {
+      if (m.fields && JSON.stringify(m.fields).includes(tempId)) await db.outbox.put({ ...m, fields: swap(m.fields) });
+    }
+  });
+}
+
+/** Sends each waiting file to the server. A network failure stops the run (retried later); a refusal marks that file as failed. */
+export async function uploadPending(): Promise<void> {
+  const db = store();
+  for (const f of await db.pendingFiles.toArray()) {
+    if (f.error) continue;
+    const res = await apiFetch(`/api/files?name=${encodeURIComponent(f.name)}${f.sensitive ? '&sensitive=1' : ''}`, {
+      method: 'POST',
+      headers: { 'content-type': f.mime || 'application/octet-stream' },
+      body: f.blob,
+    });
+    if (res.ok) {
+      const { id } = (await res.json()) as { id: string };
+      await replaceTempId(f.tempId, id);
+      await db.pendingFiles.delete(f.tempId);
+    } else if (res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 426) {
+      const body = (await res.json().catch(() => ({}))) as { message?: string };
+      await db.pendingFiles.update(f.tempId, { error: body.message ?? `Upload refused (${res.status})` });
+    } else {
+      throw new ApiError(res.status, 'Upload failed');
+    }
+  }
 }

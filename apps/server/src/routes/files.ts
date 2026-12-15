@@ -14,7 +14,8 @@ const INLINE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gi
 const UPLOAD_TYPES = [...INLINE_TYPES, 'image/heic', 'image/heif', 'application/octet-stream', 'text/plain'];
 
 const UploadQuery = z.object({ name: z.string().min(1).max(200), sensitive: z.enum(['0', '1']).optional() });
-const safeName = (n: string) => n.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200);
+const safeName = (n: string) =>
+  [...n].map((c) => (c.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(c) ? '_' : c)).join('').slice(0, 200);
 
 export function fileRoutes(app: FastifyInstance, svc: AuthService, config: Config, clock: Clock): void {
   const { db } = svc;

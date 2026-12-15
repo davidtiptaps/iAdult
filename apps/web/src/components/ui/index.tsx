@@ -517,10 +517,10 @@ export function PrimaryButton({
   );
 }
 
-export function SecondaryButton({ children, onClick, danger }: { children: ReactNode; onClick?: () => void; danger?: boolean }) {
+export function SecondaryButton({ children, onClick, danger, type = 'button' }: { children: ReactNode; onClick?: () => void; danger?: boolean; type?: 'button' | 'submit' }) {
   return (
     <button
-      type="button"
+      type={type}
       onClick={onClick}
       className={`inline-flex min-h-11 w-full items-center justify-center rounded-full border border-line bg-card px-6 text-base font-medium ${danger ? 'text-danger' : 'text-ink'}`}
     >

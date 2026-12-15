@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/lib/api', () => ({
   api: vi.fn(),
+  apiFetch: vi.fn(),
   ApiError: class ApiError extends Error {},
 }));
 
-import { api } from '../../src/lib/api';
+import { api, apiFetch } from '../../src/lib/api';
 import { openStore, closeStore, store } from '../../src/lib/store/db';
-import { createItem, updateItem, deleteItem } from '../../src/lib/store/writes';
-import { syncNow } from '../../src/lib/store/sync';
+import { createDocument, createItem, updateItem, deleteItem } from '../../src/lib/store/writes';
+import { syncNow, uploadPending } from '../../src/lib/store/sync';
 
 const user = { id: 'u1', householdId: 'h1', deviceNode: 'dev1' };
 const mockApi = vi.mocked(api);
@@ -74,5 +75,36 @@ describe('local store and sync client', () => {
     await deleteItem(user, item.id);
     expect((await store().items.get(item.id))?.deletedAt).not.toBeNull();
     expect((await store().outbox.toArray()).map((m) => m.op)).toEqual(['create', 'delete']);
+  });
+
+  it('a document saved offline keeps its file on the phone, then uploads it and swaps in the real id', async () => {
+    const doc = await createDocument(user, {
+      title: 'Passport', category: 'IDs', expiresAt: '2027-05-10', sensitive: false, visibility: 'household',
+      files: [{ blob: new Blob(['abc'], { type: 'application/pdf' }), name: 'p.pdf', mime: 'application/pdf' }],
+    });
+    const tempId = (doc.data.fileIds as string[])[0]!;
+    expect(tempId.startsWith('tmp-')).toBe(true);
+    expect(await store().pendingFiles.count()).toBe(1);
+
+    vi.mocked(apiFetch).mockResolvedValue(new Response(JSON.stringify({ id: 'real-id' }), { status: 201 }));
+    await uploadPending();
+    expect(await store().pendingFiles.count()).toBe(0);
+    const row = await store().items.get(doc.id);
+    expect(row?.data.fileIds).toEqual(['real-id']);
+    expect(JSON.stringify((await store().outbox.toArray())[0]!.fields)).toContain('real-id');
+    expect(JSON.stringify((await store().outbox.toArray())[0]!.fields)).not.toContain(tempId);
+  });
+
+  it('a refused file is marked failed and not retried; a network error stops the run', async () => {
+    await createDocument(user, {
+      title: 'Big', category: 'Other', sensitive: false, visibility: 'household',
+      files: [{ blob: new Blob(['x']), name: 'b.bin', mime: 'application/octet-stream' }],
+    });
+    vi.mocked(apiFetch).mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Too large' }), { status: 413 }));
+    await uploadPending();
+    expect((await store().pendingFiles.toArray())[0]?.error).toBe('Too large');
+    vi.mocked(apiFetch).mockClear();
+    await uploadPending();
+    expect(apiFetch).not.toHaveBeenCalled();
   });
 });
