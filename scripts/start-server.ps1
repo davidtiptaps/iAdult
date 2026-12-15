@@ -120,12 +120,16 @@ try {
   if ($pnpm) {
     $serverCmd = "`"$pnpm`" --filter @iadult/server dev"
     $webCmd = "`"$pnpm`" --filter @iadult/web exec vite --port $WebPort --host 127.0.0.1 $bypass"
+    $buildCmd = "`"$pnpm`" --filter @iadult/web exec vite build --watch"
   } else {
     $serverCmd = "cd /d `"$repo\apps\server`" && `"$node`" `"$repo\apps\server\node_modules\tsx\dist\cli.mjs`" watch src/server.ts"
     $webCmd = "cd /d `"$repo\apps\web`" && `"$node`" `"$repo\apps\web\node_modules\vite\bin\vite.js`" --port $WebPort --host 127.0.0.1 $bypass"
+    $buildCmd = "cd /d `"$repo\apps\web`" && `"$node`" `"$repo\apps\web\node_modules\vite\bin\vite.js`" build --watch"
   }
   $procs += Start-Child 'server' $serverCmd
   $procs += Start-Child 'web' $webCmd
+  # Keeps apps\web\dist current: the phone (via port $ServerPort) gets new code without restarting this window.
+  $procs += Start-Child 'webbuild' $buildCmd
 
   $ts = Get-Tailscale; $tsAt = Get-Date
   $started = Get-Date
@@ -159,6 +163,7 @@ try {
     Line ("  {0,-16}$dataDir  (dev data)" -f 'Data folder')
     Line ("  {0,-16}$(Get-SetupLine)" -f 'Setup link')
     Line ("  {0,-16}{1:00}:{2:00}:{3:00}" -f 'Running', [int][math]::Floor($up / 3600), [int][math]::Floor(($up % 3600) / 60), ($up % 60))
+    Line ("  {0,-16}Code changes update by themselves. On the phone: Settings > App > Update app." -f 'Updates')
     Line ''
     Line "  Logs: $logDir" DarkGray
     if ($SelfTest -and $srvUp -and $webUp) { Write-Host "SELFTEST OK"; break }

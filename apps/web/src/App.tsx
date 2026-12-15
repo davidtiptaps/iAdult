@@ -15,9 +15,11 @@ import { Setup } from './routes/Setup';
 import { Join } from './routes/Join';
 import { SignIn } from './routes/SignIn';
 import { Gallery } from './routes/Gallery';
+import { UpdateBanner } from './components/UpdateBanner';
 
 const Shell = ({ children, tabs }: { children: React.ReactNode; tabs: boolean }) => (
   <div className="min-h-dvh bg-page pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] text-ink">
+    <UpdateBanner />
     <main className={tabs ? 'mx-auto max-w-xl' : 'mx-auto max-w-xl px-4 py-6'}>{children}</main>
     {tabs && <BottomBar />}
   </div>
