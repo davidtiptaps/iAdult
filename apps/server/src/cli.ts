@@ -5,6 +5,10 @@ import { createBackup, doctor, preMigrationBackup, restoreBackup } from './backu
 import { bootstrapDataDir } from './bootstrap.js';
 import { loadConfig } from './config.js';
 import { loadDotenvFile } from './dotenv.js';
+import { systemClock } from '@iadult/shared';
+import { createDb } from './db/client.js';
+import { runMigrations } from './db/migrate.js';
+import { createSetupLink, hasUsers } from './services/accounts.js';
 
 const USAGE = `iAdult command line
 
@@ -12,6 +16,8 @@ const USAGE = `iAdult command line
   restore <folder> [--replace]
                             Restore a backup folder (server must be stopped).
                             --replace moves existing data to restore-previous-<time> first.
+  reset-setup               New first-run setup link (only while nobody has set up the household)
+  reset-owner               New one-time link to regain the Owner account (needs this computer)
   doctor                    Check the data folder, schema, files and latest backup (exit 1 on problems)
 
 Uses the same settings as the server (APP_ENV, DATA_DIR, .env).`;
@@ -60,6 +66,29 @@ async function main(argv: string[]): Promise<number> {
         r.problems.length ? `${r.problems.length} problem(s) found.` : 'Doctor found no problems.',
       );
       return r.problems.length ? 1 : 0;
+    }
+    case 'reset-setup':
+    case 'reset-owner': {
+      bootstrapDataDir(config);
+      const { db, sqlite } = createDb(config.dbPath, config.appEnv);
+      try {
+        runMigrations(db);
+        const kind = cmd === 'reset-setup' ? 'setup' : 'owner-reset';
+        if (kind === 'owner-reset' && !hasUsers(db)) {
+          console.error('Nobody has set up this household yet. Run reset-setup instead.');
+          return 1;
+        }
+        const link = createSetupLink(db, config, systemClock, kind);
+        if (!link) {
+          console.error('This household already has people, so reset-setup is not allowed. Use reset-owner.');
+          return 1;
+        }
+        console.log(`Open this link (valid 24 hours, works once):\n${link.url}`);
+        console.log('Any older unused setup link no longer works.');
+      } finally {
+        sqlite.close();
+      }
+      return 0;
     }
     case 'pre-migrate': {
       const dir = preMigrationBackup(config);

@@ -1,13 +1,18 @@
 import path from 'node:path';
+import { eq } from 'drizzle-orm';
 import { fileURLToPath } from 'node:url';
 import { fixedClock, seededRandom } from '@iadult/shared/testing';
 import { bootstrapDataDir } from '../bootstrap.js';
 import { isProtectedDataDir, loadConfig, type Config } from '../config.js';
 import { createDb, type Db } from './client.js';
 import { runMigrations } from './migrate.js';
-import { households, items, users } from './schema.js';
+import { hashSync } from '@node-rs/argon2';
+import { defaultPrefs } from '../services/notifications.js';
+import { households, items, userPrefs, users } from './schema.js';
 
 /** Ensures the fixed household and user exist (TODO doc 04: replaced by real auth). */
+export const DEMO_PIN = '123456';
+
 export function ensureOwner(db: Db, config: Config, now = new Date().toISOString()): void {
   db.insert(households)
     .values({ id: config.householdId, name: 'Demo household', createdAt: now })
@@ -18,8 +23,16 @@ export function ensureOwner(db: Db, config: Config, now = new Date().toISOString
       id: config.userId,
       householdId: config.householdId,
       name: 'Demo user',
+      initials: 'DU',
+      role: 'owner',
+      status: 'active',
+      pinHash: hashSync(DEMO_PIN),
       createdAt: now,
     })
+    .onConflictDoNothing()
+    .run();
+  db.insert(userPrefs)
+    .values({ userId: config.userId, ...defaultPrefs() })
     .onConflictDoNothing()
     .run();
 }
@@ -68,10 +81,19 @@ export function seed(db: Db, config: Config): void {
       id: rng.uuid(),
       householdId: config.householdId,
       name: 'Demo partner',
+      initials: 'DP',
+      color: '#0d9488',
+      role: 'adult',
+      status: 'active',
+      pinHash: hashSync(DEMO_PIN),
       createdAt: now,
     })
     .onConflictDoNothing()
     .run();
+  const partner = db.select({ id: users.id }).from(users).where(eq(users.name, 'Demo partner')).get();
+  if (partner) {
+    db.insert(userPrefs).values({ userId: partner.id, ...defaultPrefs() }).onConflictDoNothing().run();
+  }
   const base = {
     householdId: config.householdId,
     userId: config.userId,
@@ -120,5 +142,5 @@ if (isMain()) {
   runMigrations(db);
   seed(db, config);
   sqlite.close();
-  console.log('Seeded demo household, 2 users and 10 items');
+  console.log(`Seeded demo household, 2 users (PIN ${DEMO_PIN}) and 10 items`);
 }

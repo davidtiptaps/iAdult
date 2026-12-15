@@ -29,9 +29,11 @@ export interface Config {
   householdId: string;
   userId: string;
   serverDeviceId: string;
+  /** Web Push (VAPID) keys, filled in by the server at start. Undefined in tests. */
+  vapid?: { publicKey: string; privateKey: string };
 }
 
-/** TODO (doc 04): replace the fixed household/user with real auth and households. */
+/** Pre-doc-04 development data used one fixed household and user; first-run setup adopts them so items are kept. */
 export const FIXED_HOUSEHOLD_ID = '01900000-0000-7000-8000-000000000001';
 export const FIXED_USER_ID = '01900000-0000-7000-8000-000000000002';
 export const SERVER_DEVICE_ID = '01900000-0000-7000-8000-000000000003';
