@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const households = sqliteTable('households', {
   id: text('id').primaryKey(),
@@ -211,3 +211,18 @@ export const syncMutations = sqliteTable('sync_mutations', {
   reason: text('reason'),
   at: text('at').notNull(),
 });
+
+/** One row per reminder that has been announced, so the same due date never notifies twice. */
+export const reminderEvents = sqliteTable(
+  'reminder_events',
+  {
+    id: text('id').primaryKey(),
+    itemId: text('item_id').notNull(),
+    dueDate: text('due_date').notNull(),
+    /** due | overdue */
+    kind: text('kind').notNull(),
+    userId: text('user_id').notNull(),
+    at: text('at').notNull(),
+  },
+  (t) => [uniqueIndex('reminder_events_unique').on(t.itemId, t.dueDate, t.kind, t.userId)],
+);
