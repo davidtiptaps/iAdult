@@ -363,7 +363,7 @@ const BAR_TABS: { to: string; label: string; icon: LucideIcon; end?: boolean }[]
 
 export function BottomBar() {
   return (
-    <nav aria-label="Main" className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-page pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 bg-page px-page pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
       <ul className="pointer-events-auto mx-auto flex max-w-xl items-center justify-between rounded-full bg-dark-card px-3 py-1.5 text-on-dark shadow-card">
         {BAR_TABS.map(({ to, label, icon: Icon, end }) => (
           <li key={to}>
