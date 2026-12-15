@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from '../support/axe.js';
+import { signInAsOwner } from '../support/auth.js';
 
-test('user opens the app and sees the five tabs and a healthy server', async ({ page }) => {
+test('first-run setup or sign-in, then the five tabs and a healthy server', async ({ page }) => {
+  await signInAsOwner(page);
   await page.goto('/settings');
   await expect(page.getByText('Server: OK')).toBeVisible();
 
@@ -14,4 +16,13 @@ test('user opens the app and sees the five tabs and a healthy server', async ({ 
   }
 
   await expectNoSeriousA11yViolations(page);
+});
+
+test('the sign-in screen is reachable without an account and passes axe', async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  await ctx.close();
 });

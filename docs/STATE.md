@@ -1,8 +1,8 @@
-﻿# iAdult - State
+# iAdult - State
 
-**Current:** document 03 (Server Setup & Hosting) done; waiting for 04 – Household & Users. Milestone M1 Foundation done.
-**Branch:** main (doc 03 merged). GitHub = backup only.
-**Last updated:** 2026-12-14
+**Current:** document 04 (Household & Users) done on branch feat/doc04-household-users (not yet merged); waiting for 05 – Layout & Backend Functions.
+**Branch:** feat/doc04-household-users (doc 03 merged on main). GitHub = backup only.
+**Last updated:** 2026-12-15
 
 ## Done
 - Doc 00: laptop checked, scaffolding, pnpm 12.29, GitHub backup.
@@ -21,9 +21,13 @@
   - Scripts/docs: scripts/verify.ps1, scripts/windows/install-autostart.ps1 (NOT installed, David wants manual start), scripts/update.ps1, deploy/linux (systemd, update), Dockerfile + compose.yaml (UNTESTED, no Docker daemon), docs/SETUP-WINDOWS, SETUP-LINUX, MIGRATE-LAPTOP-TO-LINUX, BACKUP-RESTORE, TAILSCALE.
   - Not done on purpose: `tailscale serve` not run, power plan unchanged (David said development mode only).
 
+- Doc 04 (household and users): setup link + Create household, passkeys (WebAuthn) and PIN (Argon2id, lockout), recovery code, `iadult reset-setup | reset-owner`, sessions (30-day sliding trusted / 12 h), devices with new-sign-in notice and revoke, invites (72 h, QR, single use), roles with one `authorize()` function (every table cell tested), item visibility (household / private / shared, private 404s), sensitive flag, assignee / watchers / weekly rotation, notifications with quiet hours and categories, Web Push (stand-in in tests), items/changes endpoint with tombstones, 30-day purge after deleting a user. UI: setup, join, sign-in, recovery, settings (people, invite, profile, devices, app lock), visibility sheet, assignee picker, avatar filter row. 153 tests + e2e (incl. real passkey in Chromium).
+  - Existing dev items were kept: the first Owner adopts the old demo household and user.
+  - Details and the privacy statement: docs/HOUSEHOLD-AND-PRIVACY.md.
+
 ## Next 5 tasks
-1. Receive 04 – Household & Users (passkeys tie to the Tailscale name `tiptap`; one-time setup link goes in the server console).
-2. Replace the fixed household/user in config with real ones.
+1. Receive 05 – Layout & Backend Functions (documents, search, sync endpoint: apply the same visibility rules, private files return 404; encrypt sensitive documents at rest; wire the real HLC).
+2. Merge feat/doc04-household-users into main after David's check.
 3. Later: run `tailscale serve --bg 8787` and the phone check when David is ready; test Docker files on a machine with Docker.
 4. Backlog items S1-S7.
 
@@ -35,7 +39,9 @@
 - Logs rotate per server start (14 daily files kept), not at midnight while running.
 - Doctor cannot check database-to-file references until documents exist (doc 05).
 - updatedAt is ISO for now; HLC comes with sync (backlog D2).
-- Fixed household/user created at server start (TODO doc 04).
+- Passkey registration needs https or localhost; the preview pane cannot do passkeys (use the dev-only skip button with a PIN). Push to phones untested on real devices (needs tailscale serve).
+- Sensitive-document encryption and the 'fresh unlock' gate need documents (doc 05); the unlock window (60 s) and flag exist now.
+- Setup/PIN attempt counters live in memory (restart clears them).
 - Visual screenshot tests wait for mockups (doc 05).
 - Named agents (builder/tester/reviewer) load only in a new session; workers run as general-purpose on Sonnet.
 - Dev servers may be left running on 8787/5173 for the Browser preview.

@@ -162,6 +162,7 @@ export function peopleRoutes(app: FastifyInstance, svc: AuthService): void {
       .run();
     return reply.code(204).send();
   });
+  app.get('/me/push-key', { preHandler: auth }, () => ({ publicKey: svc.config.vapid?.publicKey ?? null }));
   app.put('/me/push', { preHandler: auth }, (req, reply) => {
     const b = z.object({ subscription: z.record(z.string(), z.unknown()).nullable() }).safeParse(req.body);
     if (!b.success) return bad(reply, b.error.issues);

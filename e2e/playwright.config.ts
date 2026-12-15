@@ -7,6 +7,7 @@ export default defineConfig({
   testDir: './tests',
   outputDir: './test-results',
   reporter: [['list'], ['html', { open: 'never' }]],
+  workers: 1,
   globalSetup: './support/global-setup.ts',
   use: { baseURL: BASE_URL, trace: 'retain-on-failure' },
   projects: [
