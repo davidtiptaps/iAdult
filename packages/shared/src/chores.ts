@@ -1,0 +1,173 @@
+import { addDays, addRepeat, daysBetween, dueStatus, isYmd, type DueStatus, type Repeat } from './reminders.js';
+
+/**
+ * Chores are items of type "chore". Everything lives in `item.data` (pure functions, date-only):
+ *   dueDate "YYYY-MM-DD", repeat {unit,n}, repeatMode "fixed" | "after" (X days after done),
+ *   weekdays [0-6] (weekly on those days, 0 = Sunday), room, completions [Completion].
+ * Checklists are items of type "checklist": data.steps [{id,text,done}].
+ */
+export interface Completion {
+  id: string;
+  by: string;
+  date: string;
+  at: number;
+  prevDue: string | null;
+  prevAssigneeId: string | null;
+  prevStatus: string | null;
+}
+export interface ChoreLike {
+  data: Record<string, unknown>;
+  assigneeId: string | null;
+  rotation: { userIds: string[] } | null;
+  status: string | null;
+}
+export interface ChorePatch { data: Record<string, unknown>; assigneeId: string | null; status: string | null }
+
+export const UNDO_WINDOW_MS = 10 * 60_000;
+export const DEFAULT_ROOMS = ['Kitchen', 'Bathroom', 'Living room', 'Bedroom', 'Outside'];
+
+export const completionsOf = (d: Record<string, unknown>): Completion[] =>
+  Array.isArray(d.completions) ? (d.completions as Completion[]).filter((c) => c && isYmd(c.date)) : [];
+
+const dow = (ymd: string) => new Date(`${ymd}T00:00:00Z`).getUTCDay();
+const weekdaysOf = (d: Record<string, unknown>): number[] =>
+  Array.isArray(d.weekdays) ? (d.weekdays as unknown[]).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 6) : [];
+const repeatOf = (d: Record<string, unknown>): Repeat | null => {
+  const r = d.repeat as { unit?: string; n?: number } | undefined;
+  return r && (r.unit === 'days' || r.unit === 'months' || r.unit === 'years') && Number.isInteger(r.n) && r.n! > 0
+    ? { unit: r.unit, n: r.n! } as Repeat
+    : null;
+};
+
+/** The next due date after finishing on `today`; null when the chore does not repeat. */
+export function nextOccurrence(data: Record<string, unknown>, today: string): string | null {
+  const days = weekdaysOf(data);
+  if (days.length) {
+    for (let i = 1; i <= 7; i++) if (days.includes(dow(addDays(today, i)))) return addDays(today, i);
+  }
+  const rep = repeatOf(data);
+  if (!rep) return null;
+  if (data.repeatMode === 'after' || !isYmd(data.dueDate)) return addRepeat(today, rep);
+  let next = addRepeat(data.dueDate, rep);
+  while (next <= today) next = addRepeat(next, rep); // fixed schedule: skip missed slots
+  return next;
+}
+
+/** Next person in the rotation after `current` (first person when current is not listed). */
+export function nextAssignee(rotation: { userIds: string[] } | null, current: string | null): string | null {
+  if (!rotation || !rotation.userIds.length) return current;
+  const i = current ? rotation.userIds.indexOf(current) : -1;
+  return rotation.userIds[(i + 1) % rotation.userIds.length]!;
+}
+
+export function completeChore(chore: ChoreLike, o: { by: string; at: number; today: string; id: string }): ChorePatch {
+  const c: Completion = {
+    id: o.id, by: o.by, date: o.today, at: o.at,
+    prevDue: isYmd(chore.data.dueDate) ? chore.data.dueDate : null,
+    prevAssigneeId: chore.assigneeId, prevStatus: chore.status,
+  };
+  const data: Record<string, unknown> = { ...chore.data, completions: [...completionsOf(chore.data), c].slice(-60) };
+  delete data.snoozedUntil;
+  const next = nextOccurrence(chore.data, o.today);
+  if (next) {
+    data.dueDate = next;
+    return { data, assigneeId: nextAssignee(chore.rotation, chore.assigneeId), status: 'open' };
+  }
+  return { data, assigneeId: chore.assigneeId, status: 'done' };
+}
+
+/** Reverses a completion made in the last 10 minutes. Null when it is too late or unknown. */
+export function undoCompletion(chore: ChoreLike, completionId: string, nowMs: number): ChorePatch | null {
+  const all = completionsOf(chore.data);
+  const c = all.find((x) => x.id === completionId);
+  if (!c || nowMs - c.at > UNDO_WINDOW_MS) return null;
+  const data: Record<string, unknown> = { ...chore.data, completions: all.filter((x) => x.id !== completionId) };
+  if (c.prevDue) data.dueDate = c.prevDue;
+  return { data, assigneeId: c.prevAssigneeId, status: c.prevStatus };
+}
+
+/** Monday of the week containing `ymd`. */
+export function weekStart(ymd: string): string {
+  return addDays(ymd, -((dow(ymd) + 6) % 7));
+}
+
+interface ChoreItem extends ChoreLike { id: string; title: string; type: string; deletedAt?: string | null; archivedAt?: string | null }
+
+const live = (items: ChoreItem[]) => items.filter((i) => i.type === 'chore' && !i.deletedAt && !i.archivedAt);
+
+/** Done = completions this week. Total = done + chores still due by Sunday (overdue included). */
+export function getWeeklyProgress(items: ChoreItem[], start: string, userId?: string | null): { done: number; total: number } {
+  const end = addDays(start, 6);
+  let done = 0;
+  let open = 0;
+  for (const i of live(items)) {
+    done += completionsOf(i.data).filter((c) => c.date >= start && c.date <= end && (!userId || c.by === userId)).length;
+    const due = i.data.dueDate;
+    if (i.status !== 'done' && isYmd(due) && due <= end && (!userId || i.assigneeId === userId)) open++;
+  }
+  return { done, total: done + open };
+}
+
+export interface ChoreRow {
+  id: string; title: string; room: string; assigneeId: string | null; dueDate: string | null;
+  status: DueStatus | 'done'; dueText: string; lastCompletionId: string | null;
+}
+
+function dueText(dueDate: string | null, today: string, data: Record<string, unknown>): string {
+  const rep = repeatOf(data);
+  const freq = weekdaysOf(data).length ? 'Weekly' : rep ? (rep.unit === 'days' ? (rep.n === 1 ? 'Daily' : rep.n % 7 === 0 ? (rep.n === 7 ? 'Weekly' : `Every ${rep.n / 7} weeks`) : `Every ${rep.n} days`) : rep.unit === 'months' ? (rep.n === 1 ? 'Monthly' : `Every ${rep.n} months`) : (rep.n === 1 ? 'Yearly' : `Every ${rep.n} years`)) : 'Once';
+  if (!dueDate) return freq;
+  const d = daysBetween(today, dueDate);
+  const when = d === 0 ? 'due today' : d === 1 ? 'due tomorrow' : d < 0 ? `${-d} day${d === -1 ? '' : 's'} overdue` : `due in ${d} days`;
+  return `${freq} · ${when}`;
+}
+
+export function listChores(items: ChoreItem[], o: { today: string; roomId?: string | null; assigneeId?: string | null }): ChoreRow[] {
+  const ws = weekStart(o.today);
+  const rows = live(items)
+    .filter((i) => (!o.roomId || (i.data.room ?? '') === o.roomId) && (!o.assigneeId || i.assigneeId === o.assigneeId))
+    .map((i): ChoreRow => {
+      const due = isYmd(i.data.dueDate) ? i.data.dueDate : null;
+      const last = completionsOf(i.data).at(-1) ?? null;
+      const doneNow = i.status === 'done' || (!!last && last.date >= ws && (!due || due > o.today));
+      return {
+        id: i.id, title: i.title, room: typeof i.data.room === 'string' ? i.data.room : '', assigneeId: i.assigneeId, dueDate: due,
+        status: doneNow ? 'done' : due ? dueStatus(due, o.today) : 'ok', dueText: dueText(due, o.today, i.data),
+        lastCompletionId: last?.id ?? null,
+      };
+    });
+  const rank = (r: ChoreRow) => (r.status === 'done' ? 1 : 0);
+  return rows.sort((a, b) => rank(a) - rank(b) || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9') || a.title.localeCompare(b.title));
+}
+
+/** Rooms in use plus the defaults, in a stable order. */
+export function listRooms(items: ChoreItem[], extra: string[] = []): string[] {
+  const used = live(items).map((i) => i.data.room).filter((r): r is string => typeof r === 'string' && !!r);
+  return [...new Set([...DEFAULT_ROOMS, ...used, ...extra])];
+}
+
+// ---- checklists ----
+export interface Step { id: string; text: string; done: boolean }
+export const CHECKLIST_TEMPLATES: Record<string, { name: string; steps: string[] }> = {
+  winter: { name: 'Winter prep', steps: ['Drain outdoor hoses', 'Check heating filter', 'Seal window drafts', 'Test smoke alarms', 'Stock salt and shovel', 'Clean gutters'] },
+  spring: { name: 'Spring cleaning', steps: ['Wash windows', 'Declutter closets', 'Deep clean kitchen', 'Wash curtains', 'Service air conditioner', 'Clear garden beds'] },
+  moving: { name: 'Moving', steps: ['Book movers', 'Forward mail', 'Update address on accounts', 'Pack room by room', 'Take meter readings', 'Final clean'] },
+};
+
+export const stepsOf = (d: Record<string, unknown>): Step[] => (Array.isArray(d.steps) ? (d.steps as Step[]).filter((s) => s && typeof s.text === 'string') : []);
+
+/** Data for a new checklist item cloned from a template. Null for an unknown template. */
+export function cloneChecklistTemplate(templateId: string, newId: (n: number) => string): { title: string; data: Record<string, unknown> } | null {
+  const t = CHECKLIST_TEMPLATES[templateId];
+  if (!t) return null;
+  return { title: t.name, data: { templateId, steps: t.steps.map((text, i) => ({ id: newId(i), text, done: false })) } };
+}
+
+export function toggleChecklistItem(data: Record<string, unknown>, stepId: string): Record<string, unknown> {
+  return { ...data, steps: stepsOf(data).map((s) => (s.id === stepId ? { ...s, done: !s.done } : s)) };
+}
+
+export function checklistProgress(data: Record<string, unknown>): { done: number; total: number; next: Step | null } {
+  const s = stepsOf(data);
+  return { done: s.filter((x) => x.done).length, total: s.length, next: s.find((x) => !x.done) ?? null };
+}

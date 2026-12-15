@@ -9,3 +9,4 @@ export * from './links.js';
 export * from './reminders.js';
 export * from './documents.js';
 export * from './vehicles.js';
+export * from './chores.js';
