@@ -46,6 +46,18 @@ export function App() {
     );
   }
   if (me.isPending || setup.isPending) return <Shell tabs={false}><p>Loading…</p></Shell>;
+  if (!me.data && me.isError) {
+    // Not a sign-out: the server could not be reached (and nothing is remembered on this device yet).
+    return (
+      <Shell tabs={false}>
+        <section className="space-y-3">
+          <h1 className="text-2xl font-semibold">Can't reach iAdult</h1>
+          <p>The household server is off or out of range. This page retries by itself.</p>
+          <button className="rounded-xl border border-line bg-card px-4 py-3" onClick={() => void me.refetch()}>Try again</button>
+        </section>
+      </Shell>
+    );
+  }
   if (!me.data) {
     return (
       <Shell tabs={false}>

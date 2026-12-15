@@ -26,14 +26,20 @@ export function useMe() {
           localStorage.removeItem(ME_CACHE);
           return null;
         }
-        // No network: stay signed in on this phone with the last known profile so the app works offline.
+        // Server unreachable: no network, or Tailscale answering 502/503/504 because the laptop server is off.
+        // Stay signed in on this phone with the last known profile so the app opens and works offline.
         const cached = cachedMe();
-        if (!(e instanceof ApiError) && cached) return cached;
+        const unreachable = !(e instanceof ApiError) || e.status >= 500;
+        if (unreachable && cached) return cached;
         throw e;
       }
     },
     retry: false,
     staleTime: 30_000,
+    // When the server comes back, pick up again without a manual reload.
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: (q) => (q.state.error ? 5_000 : false),
   });
 }
 

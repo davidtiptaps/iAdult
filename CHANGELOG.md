@@ -4,6 +4,8 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
+- 2.1.1: fixes opening the app when the laptop server is off (it now opens signed in from what the phone remembers, instead of the sign-in page with no people), shows "Can't reach iAdult" instead of a broken sign-in, and reconnects by itself when the server is back.
+
 - 2.1.0: the app now has a version number (shown in Settings and in the update banner, e.g. "Update to 2.1.0"), a nicer floating update banner, and a tidier Settings page grouped into Household, You, Preferences and App.
 
 - New look: soft, rounded dashboard style with light and dark themes, a floating bottom bar (Today, Items, Add, Search, Docs) and a new app icon.
