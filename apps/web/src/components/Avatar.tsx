@@ -13,7 +13,7 @@ export function Avatar({
     <span
       aria-hidden="true"
       title={person.name}
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ${ring ? 'ring-2 ring-blue-700 ring-offset-2 dark:ring-blue-400' : ''}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ${ring ? 'ring-2 ring-focus ring-offset-2' : ''}`}
       style={{ width: size, height: size, background: person.color, fontSize: size * 0.38 }}
     >
       {person.initials}
@@ -24,10 +24,10 @@ export function Avatar({
 export const btn =
   'inline-flex min-h-[44px] items-center justify-center rounded-lg px-4 py-2 text-base font-medium disabled:opacity-50';
 export const btnPrimary = `${btn} bg-blue-700 text-white hover:bg-blue-800`;
-export const btnSecondary = `${btn} border border-slate-400 bg-white text-slate-900 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100`;
+export const btnSecondary = `${btn} border border-ink-2/50 bg-card text-ink hover:bg-page`;
 export const btnDanger = `${btn} bg-red-700 text-white hover:bg-red-800`;
 export const inputCls =
-  'min-h-[44px] w-full rounded-lg border border-slate-400 bg-white px-3 py-2 text-base text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
+  'min-h-[44px] w-full rounded-lg border border-ink-2/50 bg-card px-3 py-2 text-base text-ink';
 export const card =
-  'rounded-xl border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900';
-export const muted = 'text-slate-600 dark:text-slate-400';
+  'rounded-card bg-card p-4 text-ink shadow-card';
+export const muted = 'text-ink-2';
