@@ -1,9 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import type { Clock } from '@iadult/shared';
 import { sha256, randomToken } from '../auth/secrets.js';
 import type { Role } from '../auth/permissions.js';
-import { FIXED_HOUSEHOLD_ID, FIXED_USER_ID, type Config } from '../config.js';
+import { dataPaths, FIXED_HOUSEHOLD_ID, FIXED_USER_ID, type Config } from '../config.js';
 import type { Db } from '../db/client.js';
 import { households, setupTokens, userPrefs, users } from '../db/schema.js';
 import { defaultPrefs } from './notifications.js';
@@ -20,8 +22,48 @@ export function hasUsers(db: Db): boolean {
     .get();
 }
 
+/**
+ * Where links point. Passkeys need a real host name (not 127.0.0.1), so development uses
+ * localhost on the web app's port (Vite proxies /api to the server).
+ */
 export function baseUrl(config: Config): string {
-  return config.publicUrl ?? `http://localhost:${config.port}`;
+  if (config.publicUrl) return config.publicUrl;
+  return config.appEnv === 'dev' ? 'http://localhost:5173' : `http://localhost:${config.port}`;
+}
+
+const setupLinkFile = (config: Config) => path.join(dataPaths(config.dataDir).keys, 'setup-link.txt');
+
+export function writeSetupLinkFile(config: Config, link: { url: string; expiresAt: string }): void {
+  try {
+    fs.writeFileSync(setupLinkFile(config), `${link.url}\n`, { mode: 0o600 });
+  } catch {
+    // The console line is the main way to get the link; the file only helps the status window.
+  }
+}
+export function removeSetupLinkFile(config: Config): void {
+  fs.rmSync(setupLinkFile(config), { force: true });
+}
+
+/**
+ * The first-run link, kept stable across server restarts (the dev server restarts whenever code
+ * changes): an unused, unexpired link is reused; otherwise a new one is made. Null once set up.
+ */
+export function ensureSetupLink(db: Db, config: Config, clock: Clock): { url: string; expiresAt: string } | null {
+  if (hasUsers(db)) {
+    removeSetupLinkFile(config);
+    return null;
+  }
+  try {
+    const url = fs.readFileSync(setupLinkFile(config), 'utf8').trim();
+    const token = decodeURIComponent(new URL(url).searchParams.get('token') ?? '');
+    const row = token ? findSetupToken(db, clock, token) : null;
+    if (row && row.kind === 'setup') return { url: `${baseUrl(config)}/setup?token=${token}`, expiresAt: row.expiresAt };
+  } catch {
+    // no usable file: make a new link
+  }
+  const link = createSetupLink(db, config, clock);
+  if (link) writeSetupLinkFile(config, link);
+  return link;
 }
 
 /** Creates a fresh one-time setup link, voiding any earlier unused one. Null when users exist. */

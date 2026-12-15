@@ -84,7 +84,10 @@ function Start-Child([string]$Name, [string]$Cmd) {
 }
 
 # HOOK (doc 04): return the real PIN status here once sign-in exists. Never print the PIN itself.
-function Get-PinStatus { 'not set up yet (doc 04)' }
+function Get-SetupLine {
+  $f = Join-Path $dataDir 'keys\setup-link.txt'
+  if (Test-Path $f) { (Get-Content $f -TotalCount 1).Trim() } else { 'none needed (household is set up)' }
+}
 
 function Get-Tailscale {
   $exe = (Get-Command tailscale -ErrorAction SilentlyContinue).Source
@@ -146,13 +149,13 @@ try {
     Line ''
     foreach ($r in $rows) { Line ("  {0,-16}{1}" -f $r[0], $r[1]) $(if ($r[2]) { 'Green' } else { 'Yellow' }) }
     Line ''
-    Line ("  {0,-16}http://127.0.0.1:$WebPort" -f 'Open on laptop')
+    Line ("  {0,-16}http://localhost:$WebPort" -f 'Open on laptop')
     Line ("  {0,-16}http://127.0.0.1:$ServerPort  (health: /health)" -f 'API address')
     Line ("  {0,-16}$tsLine" -f 'Tailscale')
     Line ("  {0,-16}Not reachable from other devices yet: server listens on this laptop only (doc 03)." -f '')
     Line ("  {0,-16}$ServerPort (API), $WebPort (web)" -f 'Ports')
     Line ("  {0,-16}$dataDir  (dev data)" -f 'Data folder')
-    Line ("  {0,-16}$(Get-PinStatus)" -f 'PIN')
+    Line ("  {0,-16}$(Get-SetupLine)" -f 'Setup link')
     Line ("  {0,-16}{1:00}:{2:00}:{3:00}" -f 'Running', [int][math]::Floor($up / 3600), [int][math]::Floor(($up % 3600) / 60), ($up % 60))
     Line ''
     Line "  Logs: $logDir" DarkGray

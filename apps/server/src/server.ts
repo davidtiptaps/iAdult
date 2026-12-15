@@ -5,7 +5,7 @@ import { bootstrapDataDir } from './bootstrap.js';
 import { dataPaths, loadConfig } from './config.js';
 import { preMigrationBackup } from './backup.js';
 import type { AuthService } from './auth/service.js';
-import { createSetupLink } from './services/accounts.js';
+import { ensureSetupLink } from './services/accounts.js';
 import { loadDotenvFile } from './dotenv.js';
 import { createLogStream } from './logging.js';
 
@@ -51,7 +51,7 @@ process.on('SIGTERM', () => stop('SIGTERM'));
 
 try {
   await app.listen({ host: config.host, port: config.port });
-  const link = svc ? createSetupLink(svc.db, config, svc.clock) : null;
+  const link = svc ? ensureSetupLink(svc.db, config, svc.clock) : null;
   if (link) {
     console.log('');
     console.log('  No one has set up this household yet. Open this link (valid 24 hours, works once):');

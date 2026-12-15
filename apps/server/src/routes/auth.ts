@@ -26,6 +26,7 @@ import {
   findSetupToken,
   hasUsers,
   makeInitials,
+  removeSetupLinkFile,
 } from '../services/accounts.js';
 import { UNLOCK_WINDOW_MS } from '../auth/service.js';
 
@@ -145,6 +146,7 @@ export function authRoutes(app: FastifyInstance, svc: AuthService): void {
     if (cred) storePasskey(db, userId, cred, b.data.deviceLabel ?? 'First device', now);
     db.update(setupTokens).set({ usedAt: now }).where(eq(setupTokens.tokenHash, sha256(setup.token))).run();
     audit(db, now, userId, 'household.create', 'household', householdId);
+    removeSetupLinkFile(config);
     const user = db.select().from(users).where(eq(users.id, userId)).get()!;
     await svc.startSession(req, reply, user, { deviceLabel: b.data.deviceLabel });
     return reply.code(201).send({ userId, householdId, recoveryCode });

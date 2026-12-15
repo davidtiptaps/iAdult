@@ -8,7 +8,7 @@ import { loadDotenvFile } from './dotenv.js';
 import { systemClock } from '@iadult/shared';
 import { createDb } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
-import { createSetupLink, hasUsers } from './services/accounts.js';
+import { createSetupLink, hasUsers, writeSetupLinkFile } from './services/accounts.js';
 
 const USAGE = `iAdult command line
 
@@ -83,6 +83,7 @@ async function main(argv: string[]): Promise<number> {
           console.error('This household already has people, so reset-setup is not allowed. Use reset-owner.');
           return 1;
         }
+        if (kind === 'setup') writeSetupLinkFile(config, link);
         console.log(`Open this link (valid 24 hours, works once):\n${link.url}`);
         console.log('Any older unused setup link no longer works.');
       } finally {
