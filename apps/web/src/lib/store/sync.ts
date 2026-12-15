@@ -1,0 +1,96 @@
+import type { Item, SyncResult } from '@iadult/shared';
+import { api, ApiError } from '../api';
+import { store } from './db';
+
+export type SyncState = 'synced' | 'syncing' | 'offline';
+type Listener = (s: SyncState) => void;
+const listeners = new Set<Listener>();
+let state: SyncState = 'synced';
+let running: Promise<void> | null = null;
+
+const setState = (s: SyncState) => {
+  state = s;
+  listeners.forEach((l) => l(s));
+};
+export const getSyncState = () => state;
+export function onSyncState(l: Listener): () => void {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+interface PullResponse {
+  items: Item[];
+  removedIds: string[];
+  cursor: string;
+}
+
+/**
+ * Sends queued changes, then fetches what changed on the server. Safe to call any time and
+ * from several places at once: overlapping calls share one run. Never throws; a failed run
+ * just leaves the queue for the next try.
+ */
+export function syncNow(): Promise<void> {
+  running ??= run().finally(() => {
+    running = null;
+  });
+  return running;
+}
+
+async function run(): Promise<void> {
+  const db = store();
+  setState('syncing');
+  try {
+    // 1. Push the queue in order.
+    for (;;) {
+      const batch = await db.outbox.orderBy('seq').limit(50).toArray();
+      if (batch.length === 0) break;
+      const res = await api<{ results: SyncResult[] }>('POST', '/sync/push', {
+        mutations: batch.map((b) => ({ mutationId: b.mutationId, op: b.op, itemId: b.itemId, hlc: b.hlc, fields: b.fields })),
+      });
+      // Accepted and rejected are both finished: a rejected change is dropped and the pull below restores the server's truth.
+      await db.outbox.bulkDelete(batch.map((b) => b.seq!));
+      if (res.results.length < batch.length) break;
+    }
+    // 2. Pull.
+    const since = ((await db.meta.get('cursor'))?.value as string | undefined) ?? '';
+    const pulled = await api<PullResponse>('GET', `/sync/pull${since ? `?since=${encodeURIComponent(since)}` : ''}`);
+    await applyPull(pulled);
+    setState('synced');
+  } catch (e) {
+    setState(e instanceof ApiError ? 'synced' : 'offline');
+  }
+}
+
+/** Server rows replace local rows, except fields with a change still waiting in the queue. */
+export async function applyPull(p: PullResponse): Promise<void> {
+  const db = store();
+  await db.transaction('rw', db.items, db.outbox, db.meta, async () => {
+    const pending = await db.outbox.toArray();
+    for (const server of p.items) {
+      let row: Item = server;
+      for (const m of pending) {
+        if (m.itemId !== server.id) continue;
+        if (m.op === 'update' && m.fields) row = { ...row, ...(m.fields as object) } as Item;
+        if (m.op === 'delete') row = { ...row, deletedAt: row.deletedAt ?? new Date().toISOString() };
+      }
+      await db.items.put(row);
+    }
+    if (p.removedIds.length) await db.items.bulkDelete(p.removedIds);
+    await db.meta.put({ key: 'cursor', value: p.cursor });
+  });
+}
+
+/** Run on app open, when the phone comes back online, when the app returns to the front, and on a slow timer. */
+export function startAutoSync(): () => void {
+  const go = () => void syncNow();
+  const onVisible = () => document.visibilityState === 'visible' && go();
+  window.addEventListener('online', go);
+  document.addEventListener('visibilitychange', onVisible);
+  const timer = window.setInterval(go, 30_000);
+  go();
+  return () => {
+    window.removeEventListener('online', go);
+    document.removeEventListener('visibilitychange', onVisible);
+    window.clearInterval(timer);
+  };
+}

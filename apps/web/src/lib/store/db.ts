@@ -1,0 +1,56 @@
+import Dexie, { type Table } from 'dexie';
+import type { Item, SyncMutation } from '@iadult/shared';
+
+export interface OutboxRow extends SyncMutation {
+  seq?: number;
+}
+export interface MetaRow {
+  key: string;
+  value: unknown;
+}
+
+/** Local copy of the household's data. One database per signed-in person, so two people on one phone never mix. */
+export class LocalDb extends Dexie {
+  items!: Table<Item, string>;
+  outbox!: Table<OutboxRow, number>;
+  meta!: Table<MetaRow, string>;
+
+  constructor(name: string) {
+    super(name);
+    this.version(1).stores({
+      items: 'id, type, updatedAt, deletedAt',
+      outbox: '++seq, mutationId, itemId',
+      meta: 'key',
+    });
+  }
+}
+
+let current: { userId: string; db: LocalDb } | null = null;
+
+export function openStore(userId: string): LocalDb {
+  if (current?.userId === userId) return current.db;
+  current?.db.close();
+  current = { userId, db: new LocalDb(`iadult-${userId}`) };
+  return current.db;
+}
+
+/** The open store, for code that runs after sign-in. */
+export function store(): LocalDb {
+  if (!current) throw new Error('Local store is not open yet');
+  return current.db;
+}
+
+export function closeStore(): void {
+  current?.db.close();
+  current = null;
+}
+
+/** A short random id for this install, used as the clock's node name. Stays the same across restarts. */
+export function deviceNode(): string {
+  let v = localStorage.getItem('iadult.node');
+  if (!v) {
+    v = Math.random().toString(36).slice(2, 10);
+    localStorage.setItem('iadult.node', v);
+  }
+  return v;
+}

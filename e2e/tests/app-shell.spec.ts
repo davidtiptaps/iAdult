@@ -8,7 +8,7 @@ test('first-run setup or sign-in, then the five tabs and a healthy server', asyn
   await expect(page.getByText('Server: OK')).toBeVisible();
 
   const nav = page.getByRole('navigation', { name: 'Main' });
-  for (const label of ['Today', 'Items', 'Add', 'Search', 'Settings']) {
+  for (const label of ['Today', 'Items', 'Add', 'Search', 'Docs']) {
     const tab = nav.getByRole('link', { name: label, exact: true });
     await expect(tab).toBeVisible();
     await tab.click();
