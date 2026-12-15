@@ -1,7 +1,7 @@
 # iAdult - State
 
-**Current:** document 04 (Household & Users) done on branch feat/doc04-household-users (not yet merged); waiting for 05 – Layout & Backend Functions.
-**Branch:** feat/doc04-household-users (doc 03 merged on main). GitHub = backup only.
+**Current:** document 04 (Household & Users) done and merged to main; waiting for 05 – Layout & Backend Functions.
+**Branch:** main (docs 03 and 04 merged). GitHub = backup only.
 **Last updated:** 2026-12-15
 
 ## Done
@@ -27,7 +27,6 @@
 
 ## Next 5 tasks
 1. Receive 05 – Layout & Backend Functions (documents, search, sync endpoint: apply the same visibility rules, private files return 404; encrypt sensitive documents at rest; wire the real HLC).
-2. Merge feat/doc04-household-users into main after David's check.
 3. Later: run `tailscale serve --bg 8787` and the phone check when David is ready; test Docker files on a machine with Docker.
 4. Backlog items S1-S7.
 
