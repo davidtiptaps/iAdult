@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { BottomBar } from './components/ui';
 import { StoreProvider } from './components/StoreProvider';
 import { Docs } from './routes/Docs';
+import { CustomFields } from './routes/CustomFields';
 import { ItemDetail } from './routes/ItemDetail';
 import { NewDocument } from './routes/NewDocument';
 import { AppLock } from './components/AppLock';
@@ -71,6 +72,7 @@ export function App() {
           <Route path="/item/:id" element={<ItemDetail />} />
           <Route path="/add" element={<Add />} />
           <Route path="/search" element={<Search />} />
+          <Route path="/custom-fields" element={<CustomFields />} />
           <Route path="/docs" element={<Docs />} />
           <Route path="/docs/new" element={<NewDocument />} />
           <Route path="/settings" element={<div className="px-4 py-6"><Settings /></div>} />

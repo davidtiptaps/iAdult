@@ -9,6 +9,7 @@ import { useLocalUser } from '../lib/store/localUser';
 import { RepeatPicker } from '../components/Pickers';
 import { DocumentSection } from './DocumentSection';
 import { VehicleDetail } from './VehicleDetail';
+import { CustomFieldsCard } from '../components/CustomFieldsCard';
 import { Card, EmptyState, fieldCls, Header, Page, PrimaryButton, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
 
 const VIS: Record<string, string> = { household: 'Everyone in the household', private: 'Only me', shared: 'People I chose' };
@@ -107,6 +108,7 @@ export function ItemDetail() {
         </Card>
       )}
       {item.type === 'document' && <DocumentSection item={item} user={user} canEdit={canEdit} />}
+      <CustomFieldsCard item={item} user={user} canEdit={canEdit} />
       {canEdit && (
         <SecondaryButton
           danger

@@ -68,8 +68,10 @@ function repeatOf(v: unknown): Repeat | null {
 /** The reminder rule an item carries, or null when it has no due date. */
 export function reminderRule(item: Item): ReminderRule | null {
   if (item.deletedAt || item.archivedAt) return null;
-  const due = item.data.dueDate;
-  if (!isYmd(due)) return null;
+  const own = item.data.dueDate;
+  const custom = item.data.customDue;
+  const due = isYmd(own) && isYmd(custom) ? (own < custom ? own : custom) : isYmd(own) ? own : isYmd(custom) ? custom : null;
+  if (!due) return null;
   const snooze = item.data.snoozedUntil;
   const effectiveDue = isYmd(snooze) && snooze > due ? snooze : due;
   return {

@@ -9,7 +9,7 @@ export function useItems(type?: string): Item[] | undefined {
   return useLiveQuery(async () => {
     const all = await store().items.toArray();
     return all
-      .filter((i) => !i.deletedAt && (!type || i.type === type))
+      .filter((i) => !i.deletedAt && (type ? i.type === type : i.type !== 'fielddef'))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [type]);
 }

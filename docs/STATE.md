@@ -34,6 +34,8 @@
 
 - Vehicle detail (doc 05 4.2) + usage-based reminders: packages/shared/src/vehicles.ts (logOdometer, projectUsageDue from 90-day average, completeService, presets, getVehicleSummary, derived dueDate so Today/digest pick it up); apps/web VehicleDetail.tsx (Next service card, odometer log, insurance renewal, maintenance list with Done sheet, history); Add accepts Vehicle. Stored in item.data, no server change. Not built: custom fields card (needs 4.5), linked documents, attachments on a service.
 
+- Custom fields (doc 05 4.5): packages/shared/src/customFields.ts (field defs stored as items of type `fielddef`, so they sync with no server change; validateFieldValue, reorder, date reminder lead time via data.customDue which reminderRule now reads); apps/web CustomFields.tsx at /custom-fields (entity tabs, up/down reorder, delete with confirm, new-field card: Text, Number, Date, Choice, Link, Secret, "remind before" chips; owner/adult only; link in Settings) and CustomFieldsCard on Vehicle detail and generic item detail. Secret fields are masked and reveal needs Face ID/PIN, but values are NOT encrypted at rest yet. Not built: File type, Save as template / apply template, archive field, required toggle in the UI, server-side value validation.
+
 ## Next 5 tasks
 1. iPhone acceptance run for v0.1 (docs/ACCEPTANCE-V0.1.md: needs `tailscale serve`), then merge doc 05 to main on David's OK.
 2. David picks the next doc 05 feature (vehicles, chores, custom fields, Add sheet, Search, Settings) and approves its mockup.

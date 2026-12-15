@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { api, fetchHealth } from '../lib/api';
 import { useHousehold, useMe, usePeople, useResetSession } from '../lib/auth';
 import { createPasskey, friendlyPasskeyError, passkeysSupported } from '../lib/passkeys';
@@ -393,6 +394,7 @@ export function Settings() {
     <section>
       <h1 className="text-2xl font-semibold">Settings</h1>
       <p className="mt-4 text-base" role="status">{status}</p>
+      {me && (me.user.role === "owner" || me.user.role === "adult") && <p className="mt-4"><Link className="text-base font-semibold text-accent" to="/custom-fields">Custom fields</Link></p>}
       {me && <Members />}
       {me && <Profile />}
     </section>
