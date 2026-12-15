@@ -8,6 +8,7 @@ import { AppLock } from './components/AppLock';
 import { useMe, useSetupStatus } from './lib/auth';
 import { Today } from './routes/Today';
 import { Items } from './routes/Items';
+import { Chores } from './routes/Chores';
 import { Add } from './routes/Add';
 import { Search } from './routes/Search';
 import { Settings } from './routes/Settings';
@@ -64,6 +65,8 @@ export function App() {
         <Routes>
           <Route path="/" element={<Today />} />
           <Route path="/items" element={<Items />} />
+          <Route path="/chores" element={<Chores />} />
+          <Route path="/items/chore" element={<Chores />} />
           <Route path="/items/:type" element={<Items />} />
           <Route path="/item/:id" element={<ItemDetail />} />
           <Route path="/add" element={<Add />} />
