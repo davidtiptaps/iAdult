@@ -14,6 +14,12 @@ export interface PendingFile {
   /** Set when the server refused the file (too large, not allowed); it is not retried. */
   error?: string;
 }
+/** A document file the person chose to "keep offline": the bytes are saved on this phone. */
+export interface OfflineFile {
+  fileId: string;
+  data: ArrayBuffer;
+  mime: string;
+}
 export interface MetaRow {
   key: string;
   value: unknown;
@@ -25,6 +31,7 @@ export class LocalDb extends Dexie {
   outbox!: Table<OutboxRow, number>;
   meta!: Table<MetaRow, string>;
   pendingFiles!: Table<PendingFile, string>;
+  offlineFiles!: Table<OfflineFile, string>;
 
   constructor(name: string) {
     super(name);
@@ -34,6 +41,7 @@ export class LocalDb extends Dexie {
       meta: 'key',
     });
     this.version(2).stores({ pendingFiles: 'tempId' });
+    this.version(3).stores({ offlineFiles: 'fileId' });
   }
 }
 

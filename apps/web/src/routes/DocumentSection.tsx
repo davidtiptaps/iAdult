@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
+import { KeepOffline } from '../components/KeepOffline';
+import { offlineBlob } from '../lib/store/offlineFiles';
 import { ExternalLink, FileText, RefreshCw } from 'lucide-react';
 import type { Item } from '@iadult/shared';
 import { docFiles, expiryChip } from '@iadult/shared';
@@ -33,6 +35,11 @@ export function DocumentSection({ item, user, canEdit }: { item: Item; user: Loc
       if (p) window.open(URL.createObjectURL(new Blob([p.data], { type: p.mime })), '_blank');
       return;
     }
+    const kept = await offlineBlob(fileId);
+    if (kept) {
+      window.open(URL.createObjectURL(kept), '_blank');
+      return;
+    }
     const res = await apiFetch(`/api/files/${fileId}`);
     if (res.status === 403 && retry) {
       setUnlock(() => () => void open(fileId, false));
@@ -57,8 +64,8 @@ export function DocumentSection({ item, user, canEdit }: { item: Item; user: Loc
         ) : (
           <ul>
             {files.map((f) => (
+              <Fragment key={f.id}>
               <ListRow
-                key={f.id}
                 title={f.name}
                 subtitle={f.id.startsWith('tmp-') ? 'Waiting to upload' : `${Math.max(1, Math.round(f.size / 1024))} KB`}
                 onClick={() => void open(f.id)}
@@ -69,6 +76,8 @@ export function DocumentSection({ item, user, canEdit }: { item: Item; user: Loc
                 }
                 trailing={<ExternalLink size={18} strokeWidth={1.8} className="text-ink-2" aria-hidden="true" />}
               />
+              {!item.sensitive && !f.id.startsWith('tmp-') && <KeepOffline fileId={f.id} />}
+              </Fragment>
             ))}
           </ul>
         )}
