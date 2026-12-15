@@ -71,6 +71,8 @@ foreach ($p in $ServerPort, $WebPort) {
 
 $env:APP_ENV = 'dev'
 $env:PORT = "$ServerPort"
+# Passkeys on the phone are bound to this name (Tailscale serve). Keep it in step with docs/TAILSCALE.md.
+if (-not $env:PUBLIC_URL) { $env:PUBLIC_URL = 'https://tiptap.tail5b0c9d.ts.net' }
 $dataDir = Join-Path $repo '.data'
 $env:DATA_DIR = $dataDir
 
