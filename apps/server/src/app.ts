@@ -20,6 +20,7 @@ import { itemRoutes } from './routes/items.js';
 import { syncRoutes } from './routes/sync.js';
 import { fileRoutes } from './routes/files.js';
 import { reminderActionRoutes } from './routes/reminder-actions.js';
+import { sendDigests } from './services/digest.js';
 import { evaluateRules } from './services/reminders.js';
 import { startScheduler, type SchedulerState } from './scheduler.js';
 import { API_VERSION, readVersion } from './version.js';
@@ -137,6 +138,7 @@ export function buildApp({
   if (scheduler) {
     const ruleTimer = setInterval(() => {
       void evaluateRules(svc, clock.now()).catch((err: unknown) => app.log.error({ err }, 'Reminder check failed'));
+      void sendDigests(svc, clock.now()).catch((err: unknown) => app.log.error({ err }, 'Digest failed'));
     }, 60_000);
     ruleTimer.unref();
     app.addHook('onClose', () => {

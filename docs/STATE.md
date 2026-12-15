@@ -26,7 +26,9 @@
   - Details and the privacy statement: docs/HOUSEHOLD-AND-PRIVACY.md.
 
 - Doc 05 (v0.1 slice): design tokens + light/dark theme + 21 components (/dev/gallery in dev); floating bottom bar shell; Dexie local store + sync client; POST /sync/push, GET /sync/pull (field-level last-write-wins, real HLC, idempotent, same visibility rules); items list/detail/add on the local store; reminder rules in shared (`reminders.ts`), due-today notices each minute, overdue respects switch-off and snooze; Today dashboard from real data; documents vault (upload, encryption of sensitive files with keys/files.key, Needs attention, renewal, expiry notices at 90/30 days, unlock sheet); custom service worker (push + offline shell); icon + manifest (`node scripts/make-icons.mjs`). Server 74 integration + 71 unit, shared 40, web 16, e2e 9.
-  - Not built yet (doc 05 later steps): custom fields (4.5), vehicle detail (4.2), chores (4.4), Add sheet (4.6), global Search (4.7), full Settings extras (4.8), export/import, daily digest and escalation, usage-based reminders, scan-to-one-PDF merge, server thumbnails, per-file "keep offline". Mockups exist for Today, Vehicle, Documents, Chores, Custom fields (PDF in docs/mockups).
+  - Not built yet (doc 05 later steps): custom fields (4.5), vehicle detail (4.2), chores (4.4), Add sheet (4.6), global Search (4.7), full Settings extras (4.8), export/import, escalation, usage-based reminders, scan-to-one-PDF merge, server thumbnails, per-file "keep offline". Mockups exist for Today, Vehicle, Documents, Chores, Custom fields (PDF in docs/mockups).
+
+- Daily digest (doc 05 5.1): server sends one notice per person per day at their digest time (Settings), listing overdue and next-7-days items they are assigned or watch and can see; none on empty days; respects category switch and quiet hours (a digest inside quiet hours is stored, not pushed). Taps open Today; Done/Snooze live on each item (iPhone shows no notification buttons). services/digest.ts, test in reminders.test.ts.
 
 ## Next 5 tasks
 1. iPhone acceptance run for v0.1 (docs/ACCEPTANCE-V0.1.md: needs `tailscale serve`), then merge doc 05 to main on David's OK.

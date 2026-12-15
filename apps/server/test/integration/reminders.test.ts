@@ -68,3 +68,28 @@ describe('notification actions', () => {
     await h.app.close();
   });
 });
+
+describe('daily digest', () => {
+  it('sends one digest per day at the chosen time, listing overdue and next-7-days items', async () => {
+    const { sendDigests } = await import('../../src/services/digest.js');
+    const h = harness();
+    const c = await setupOwner(h);
+    const today = localDate(h.clock.now(), h.svc.config.timezone);
+    const day = (n: number) => new Date(new Date(`${today}T12:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
+    const mk = (title: string, dueDate: string, extra: Record<string, unknown> = {}) => c.post('/items', { type: 'reminder', title, data: { dueDate }, ...extra });
+    await mk('Late', day(-2));
+    await mk('Soon', day(3));
+    await mk('Far', day(30));
+    await mk('Finished', day(-1), { status: 'done' });
+    await c.patch('/me/prefs', { digestTime: '00:00' });
+    const t = h.clock.now();
+    expect(await sendDigests(h.svc, t)).toBe(1);
+    expect(await sendDigests(h.svc, t)).toBe(0);
+    const n = ((await c.api('/me/notifications')).json() as Array<{ kind: string; title: string; body: string }>).filter((x) => x.kind === 'digest');
+    expect(n).toHaveLength(1);
+    expect(n[0]?.title).toContain('overdue');
+    expect(n[0]?.body).not.toContain('Far');
+    expect(n[0]?.body).not.toContain('Finished');
+    await h.app.close();
+  });
+});
