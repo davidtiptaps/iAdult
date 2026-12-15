@@ -2,11 +2,11 @@ import { addDays, isYmd, type Repeat } from './reminders.js';
 import { MAINTENANCE_PRESETS } from './vehicles.js';
 
 /** The big choices on the Add sheet, in order. */
-export const QUICK_TYPES = ['reminder', 'document', 'chore', 'vehiclelog', 'bill', 'note', 'template'] as const;
+export const QUICK_TYPES = ['reminder', 'document', 'chore', 'bill', 'note', 'thing', 'vehiclelog', 'template'] as const;
 export type QuickType = (typeof QUICK_TYPES)[number];
 
 export const QUICK_LABELS: Record<QuickType, string> = {
-  reminder: 'Reminder', document: 'Document', chore: 'Chore', vehiclelog: 'Vehicle log', bill: 'Bill', note: 'Note', template: 'From template',
+  reminder: 'Reminder', document: 'Document', chore: 'Chore', thing: 'Car or thing', vehiclelog: 'Vehicle log', bill: 'Bill', note: 'Note', template: 'From template',
 };
 
 export interface Defaults { repeat: Repeat | null; dueDate: string | null; everyMiles: number | null }
@@ -32,7 +32,7 @@ export function suggestDefaults(type: QuickType, ctx: { title?: string; today: s
 
 /** The item type and data for a quick capture. Vehicle logs are handled separately (they update a vehicle). */
 export function quickItem(
-  type: Exclude<QuickType, 'vehiclelog' | 'document' | 'template'>,
+  type: Exclude<QuickType, 'thing' | 'vehiclelog' | 'document' | 'template'>,
   f: { title: string; dueDate?: string; repeat?: Repeat | null; amount?: number | null; notes?: string },
 ): { type: string; title: string; data: Record<string, unknown> } {
   const data: Record<string, unknown> = {};

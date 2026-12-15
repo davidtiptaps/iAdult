@@ -4,6 +4,7 @@ import {
   rulesOf, ruleDue, withDerived, type Item, type MaintenanceRule,
 } from '@iadult/shared';
 import { updateItem, type LocalUser } from '../lib/store/writes';
+import { LinkedItems } from '../components/LinkedItems';
 import { CustomFieldsCard } from '../components/CustomFieldsCard';
 import { localToday } from './Today';
 import { Card, fieldCls, Header, HeroCard, Page, PrimaryButton, ProgressBar, SecondaryButton, Sheet } from '../components/ui';
@@ -21,7 +22,7 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
   const [form, setForm] = useState({ date: today, odometer: '', cost: '', notes: '' });
   const save = (next: Record<string, unknown>) => void updateItem(user, item.id, { data: next as Item['data'] });
   const insurance = typeof data.insuranceRenewal === 'string' ? data.insuranceRenewal : '';
-  const meta = [data.year, data.plate].filter(Boolean).join(' · ');
+  const meta = [data.year, data.make, data.model, data.plate].filter(Boolean).join(' · ');
 
   return (
     <Page>
@@ -116,6 +117,7 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
         </Card>
       )}
 
+      <LinkedItems thingId={item.id} user={user} canEdit={canEdit} />
       <CustomFieldsCard item={item} user={user} canEdit={canEdit} />
 
       <Sheet open={adding} title="Add maintenance" onClose={() => setAdding(false)}>

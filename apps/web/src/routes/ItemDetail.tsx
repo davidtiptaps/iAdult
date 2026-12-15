@@ -8,6 +8,7 @@ import { deleteItem, updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
 import { RepeatPicker } from '../components/Pickers';
 import { DocumentSection } from './DocumentSection';
+import { ThingDetail } from './ThingDetail';
 import { VehicleDetail } from './VehicleDetail';
 import { CustomFieldsCard } from '../components/CustomFieldsCard';
 import { Card, EmptyState, fieldCls, Header, Page, PrimaryButton, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
@@ -39,6 +40,7 @@ export function ItemDetail() {
   }
   const canEdit = me?.user.role === 'owner' || me?.user.role === 'adult' || (me?.user.role === 'member' && item.ownerId === me.user.id);
   if (item.type === 'vehicle') return <VehicleDetail item={item} user={user} canEdit={canEdit} />;
+  if (item.type === 'asset') return <ThingDetail item={item} user={user} canEdit={canEdit} />;
   const due = typeof item.data.dueDate === 'string' ? item.data.dueDate : '';
   return (
     <Page>

@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Camera, FileUp } from 'lucide-react';
 import { DOC_CATEGORIES } from '@iadult/shared';
 import { useMe } from '../lib/auth';
@@ -11,6 +11,7 @@ import { Card, fieldCls, Header, Page, PrimaryButton, SecondaryButton, Toggle } 
 
 export function NewDocument() {
   const nav = useNavigate();
+  const thingId = useSearchParams()[0].get('thing') ?? undefined;
   const me = useMe().data;
   const user = useLocalUser();
   const [files, setFiles] = useState<Array<{ blob: Blob; name: string; mime: string }>>([]);
@@ -56,9 +57,10 @@ export function NewDocument() {
         sensitive,
         visibility: onlyMe ? 'private' : 'household',
         files,
+        ...(thingId ? { thingId } : {}),
       });
       void syncNow();
-      nav('/docs');
+      nav(thingId ? `/item/${thingId}` : '/docs');
     } catch {
       setError('Could not save the file on this phone. Try again, or choose a smaller file.');
     }

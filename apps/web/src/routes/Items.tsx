@@ -71,6 +71,7 @@ export function Items() {
   return (
     <Page>
       <Header title="Items" subtitle={all ? `${all.length} in your household` : undefined} action={<IconButton icon={Plus} label="Add" to="/add" />} />
+      <Link className="block text-base font-semibold text-accent" to="/things">Cars and things →</Link>
       <Tabs
         label="Item types"
         tabs={tabs}

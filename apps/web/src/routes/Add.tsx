@@ -13,10 +13,10 @@ import {
 } from '@iadult/shared';
 import { localToday } from './Today';
 import { prepareUpload } from '../lib/imaging';
-import { VehicleForm } from '../components/VehicleForm';
+import { ThingForm } from '../components/ThingForm';
 import { AssigneePicker, RepeatPicker, VisibilitySheet, type AssignValue, type VisibilityValue } from '../components/Pickers';
 
-const ICONS = { reminder: Bell, document: FileText, chore: Home, vehicle: CarFront, vehiclelog: Car, bill: Receipt, note: StickyNote, template: ListChecks } as const;
+const ICONS = { reminder: Bell, document: FileText, chore: Home, thing: CarFront, vehiclelog: Car, bill: Receipt, note: StickyNote, template: ListChecks } as const;
 const OPTIONS = (Object.keys(ICONS) as QuickType[]).map((value) => ({ value, label: QUICK_LABELS[value], icon: ICONS[value] }));
 
 export function Add() {
@@ -114,7 +114,7 @@ export function Add() {
       await updateItem(user, v.id, { data: data as Item['data'] });
       return done(`/item/${v.id}`);
     }
-    if (kind === 'template' || kind === 'document') return;
+    if (kind === 'template' || kind === 'document' || kind === 'thing') return;
     if (!title.trim()) return;
     const q = quickItem(kind, { title, dueDate: due, repeat, amount: amount.trim() === '' ? null : +amount, notes });
     await createItem(user, { type: q.type, title: q.title, status: 'open', data: q.data as Item['data'], ...vis, ...assign });
@@ -160,14 +160,14 @@ export function Add() {
             ))}
           </ul>
         )}
-        {kind === 'vehicle' && user && <VehicleForm user={user} onSaved={(v) => done(`/item/${v.id}`)} />}
+        {kind === 'thing' && user && <ThingForm user={user} onSaved={(v) => done(`/item/${v.id}`)} />}
         {kind === 'vehiclelog' && !vehicles.length && (
           <div className="space-y-3">
-            <p>Add a vehicle first, then you can log miles and service.</p>
-            <PrimaryButton onClick={() => setKind('vehicle')}>Add vehicle</PrimaryButton>
+            <p>Add a car first, then you can log miles and service.</p>
+            <PrimaryButton onClick={() => setKind('thing')}>Add car</PrimaryButton>
           </div>
         )}
-        {kind && kind !== 'template' && kind !== 'vehicle' && !(kind === 'vehiclelog' && !vehicles.length) && (
+        {kind && kind !== 'template' && kind !== 'thing' && !(kind === 'vehiclelog' && !vehicles.length) && (
           <form className="space-y-4" onSubmit={(e) => void save(e)}>
             {kind === 'vehiclelog' ? (
               <>
@@ -178,7 +178,7 @@ export function Add() {
                     {vehicles.map((v) => <option key={v.id} value={v.id}>{v.title}</option>)}
                   </select>
                 </label>
-                <button type="button" className="text-sm font-semibold text-accent" onClick={() => setKind('vehicle')}>+ Add a new vehicle</button>
+                <button type="button" className="text-sm font-semibold text-accent" onClick={() => setKind('thing')}>+ Add a new car</button>
                 <input className={fieldCls} aria-label="Odometer" inputMode="numeric" placeholder="Miles now" value={odo} onChange={(e) => setOdo(e.target.value)} />
                 <label className="block">
                   <span className="mb-1 block font-medium">Service done</span>
@@ -222,7 +222,7 @@ export function Add() {
               </>
             )}
             {error && <p role="alert" className="font-medium text-danger">{error}</p>}
-            <PrimaryButton type="submit" keepFocus disabled={saving || (kind === 'vehiclelog' ? !vehicleId && !newVeh.trim() : !title.trim())}>{saving ? 'Saving…' : 'Save'}</PrimaryButton>
+            <PrimaryButton type="submit" keepFocus disabled={saving || (kind === 'vehiclelog' ? !vehicleId && vehicles.length !== 1 : !title.trim())}>{saving ? 'Saving…' : 'Save'}</PrimaryButton>
           </form>
         )}
       </Sheet>

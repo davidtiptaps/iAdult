@@ -148,3 +148,15 @@ export function withDerived(data: Data, today: string): Data {
   void _drop;
   return dates.length ? { ...rest, dueDate: dates.sort()[0] } : rest;
 }
+
+export interface NewVehicle { make?: string; model?: string; year?: string; plate?: string; odometer?: string; insuranceRenewal?: string }
+
+/** The data blob for a brand-new vehicle: blank fields are left out, bad numbers/dates are ignored. */
+export function newVehicleData(f: NewVehicle, today: string): Data {
+  let data: Data = {};
+  for (const k of ['make', 'model', 'plate'] as const) if (f[k]?.trim()) data[k] = f[k]!.trim();
+  if (f.year?.trim() && /^\d{4}$/.test(f.year.trim())) data.year = f.year.trim();
+  if (f.insuranceRenewal && isYmd(f.insuranceRenewal)) data.insuranceRenewal = f.insuranceRenewal;
+  if (f.odometer?.trim() && Number.isFinite(+f.odometer) && +f.odometer >= 0) data = logOdometer(data, +f.odometer, today, today);
+  return withDerived(data, today);
+}

@@ -95,6 +95,7 @@ export interface NewDocument {
   sensitive: boolean;
   visibility: 'household' | 'private';
   files: Array<{ blob: Blob; name: string; mime: string }>;
+  thingId?: string;
 }
 
 /** Queues one file for upload and returns its placeholder id (swapped for the real id after upload). */
@@ -121,6 +122,7 @@ export async function createDocument(user: LocalUser, doc: NewDocument): Promise
     visibility: doc.visibility,
     data: {
       category: doc.category,
+      ...(doc.thingId ? { thingId: doc.thingId } : {}),
       ...(doc.expiresAt ? { expiresAt: doc.expiresAt } : {}),
       fileIds: metas.map((m) => m.id),
       files: metas as never,

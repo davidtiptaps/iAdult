@@ -43,3 +43,25 @@ describe('vehicle rules', () => {
     expect(d.dueDate).toBe('2026-12-20');
   });
 });
+
+describe('newVehicleData', () => {
+  it('keeps filled fields, logs the first odometer reading and derives the due date', async () => {
+    const { newVehicleData } = await import('../../src/vehicles.js');
+    const d = newVehicleData({ make: ' Toyota ', model: 'Camry', year: '2019', plate: 'ABC123', odometer: '42000', insuranceRenewal: '2027-03-01' }, '2026-12-15');
+    expect(d).toMatchObject({ make: 'Toyota', model: 'Camry', year: '2019', plate: 'ABC123', odometer: 42000, insuranceRenewal: '2027-03-01', dueDate: '2027-03-01' });
+  });
+  it('drops blank or invalid fields', async () => {
+    const { newVehicleData } = await import('../../src/vehicles.js');
+    expect(newVehicleData({ make: ' ', year: '19', odometer: 'abc', insuranceRenewal: 'soon' }, '2026-12-15')).toEqual({});
+  });
+});
+
+describe('things', () => {
+  it('builds asset data and links items by thingId', async () => {
+    const { newThingData, linkedItems } = await import('../../src/things.js');
+    expect(newThingData({ kind: 'Appliance', brand: ' LG ', warrantyEnd: '2027-05-01', serial: '' })).toEqual({ kind: 'Appliance', brand: 'LG', warrantyEnd: '2027-05-01', dueDate: '2027-05-01' });
+    expect(newThingData({ kind: 'bogus' })).toEqual({ kind: 'Other' });
+    const items = [{ id: 'a', data: { thingId: 't' } }, { id: 'b', data: {} }, { id: 'c', data: { thingId: 't' }, deletedAt: 'x' }];
+    expect(linkedItems(items, 't').map((i) => i.id)).toEqual(['a']);
+  });
+});

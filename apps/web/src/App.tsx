@@ -10,6 +10,7 @@ import { useMe, useSetupStatus } from './lib/auth';
 import { Today } from './routes/Today';
 import { Items } from './routes/Items';
 import { Chores } from './routes/Chores';
+import { Things } from './routes/Things';
 import { Add } from './routes/Add';
 import { Search } from './routes/Search';
 import { Settings } from './routes/Settings';
@@ -68,6 +69,9 @@ export function App() {
           <Route path="/items" element={<Items />} />
           <Route path="/chores" element={<Chores />} />
           <Route path="/items/chore" element={<Chores />} />
+          <Route path="/items/vehicle" element={<Things />} />
+          <Route path="/items/asset" element={<Things />} />
+          <Route path="/things" element={<Things />} />
           <Route path="/items/:type" element={<Items />} />
           <Route path="/item/:id" element={<ItemDetail />} />
           <Route path="/add" element={<Add />} />
