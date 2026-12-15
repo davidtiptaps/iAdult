@@ -6,6 +6,33 @@ import { createPasskey, friendlyPasskeyError, passkeysSupported } from '../lib/p
 import { AVATAR_COLORS, ROLE_LABEL, type Person, type Prefs, type Role } from '../lib/types';
 import { Avatar, btnDanger, btnPrimary, btnSecondary, card, inputCls, muted } from '../components/Avatar';
 import { ColorPicker } from './Setup';
+import { getTheme, setTheme, type ThemeChoice } from '../lib/theme';
+
+const THEMES: { value: ThemeChoice; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'System' },
+];
+
+function ThemePicker() {
+  const [choice, setChoice] = useState<ThemeChoice>(getTheme());
+  return (
+    <div role="radiogroup" aria-label="Appearance" className="grid grid-cols-3 gap-2">
+      {THEMES.map((t) => (
+        <button
+          key={t.value}
+          type="button"
+          role="radio"
+          aria-checked={choice === t.value}
+          className={choice === t.value ? btnPrimary : btnSecondary}
+          onClick={() => { setTheme(t.value); setChoice(t.value); }}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'never');
 
@@ -98,6 +125,11 @@ function Profile() {
           <button className={btnPrimary} type="submit" disabled={saveProfile.isPending}>Save profile</button>
           <ErrorLine error={saveProfile.error} />
         </form>
+      </Section>
+
+      <Section title="Appearance">
+        <ThemePicker />
+        <p className={muted}>System follows your phone's light or dark setting.</p>
       </Section>
 
       <Section title="Notifications">
