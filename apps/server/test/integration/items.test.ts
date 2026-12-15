@@ -95,3 +95,17 @@ describe('secret custom fields at rest', () => {
     await h.app.close();
   });
 });
+
+describe('custom field validation', () => {
+  it('rejects values that do not match their field definition', async () => {
+    const h = harness();
+    const c = await setupOwner(h);
+    const num = (await c.post('/items', { type: 'fielddef', title: 'Seats', data: { entityType: 'home', kind: 'number' } })).json();
+    const bad = await c.post('/items', { type: 'home', title: 'House', custom: { [num.id]: 'many' } });
+    expect(bad.statusCode).toBe(400);
+    const ok = (await c.post('/items', { type: 'home', title: 'House', custom: { [num.id]: 4 } })).json();
+    const badUpd = await c.patch(`/items/${ok.id}`, { custom: { [num.id]: 'x' } });
+    expect(badUpd.statusCode).toBe(400);
+    await h.app.close();
+  });
+});

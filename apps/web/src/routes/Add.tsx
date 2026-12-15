@@ -1,8 +1,8 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, FileText, Home, Car, Receipt, StickyNote, ListChecks } from 'lucide-react';
 import { useMe, usePeople } from '../lib/auth';
-import { createItem, updateItem } from '../lib/store/writes';
+import { createDocument, createItem, updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
 import { useItems } from '../lib/store/hooks';
 import { syncNow } from '../lib/store/sync';
@@ -12,6 +12,7 @@ import {
   rulesOf, suggestDefaults, type Item, type QuickType, type Repeat,
 } from '@iadult/shared';
 import { localToday } from './Today';
+import { prepareUpload } from '../lib/imaging';
 import { AssigneePicker, RepeatPicker, VisibilitySheet, type AssignValue, type VisibilityValue } from '../components/Pickers';
 
 const ICONS = { reminder: Bell, document: FileText, chore: Home, vehiclelog: Car, bill: Receipt, note: StickyNote, template: ListChecks } as const;
@@ -40,6 +41,14 @@ export function Add() {
   const [newVeh, setNewVeh] = useState('');
   const suggestion = useMemo(() => (kind ? suggestDefaults(kind, { title, today }) : null), [kind, title, today]);
   const close = () => nav(-1);
+  const cam = useRef<HTMLInputElement>(null);
+  const takePhoto = async (files: FileList | null) => {
+    const f = files?.[0];
+    if (!f || !user) return;
+    const up = await prepareUpload(f);
+    const doc = await createDocument(user, { title: `Photo ${today}`, category: 'Other', sensitive: false, visibility: 'household', files: [up] });
+    done(`/item/${doc.id}`);
+  };
 
   const pick = (k: QuickType) => {
     if (k === 'document') return nav('/docs/new', { replace: true });
@@ -110,6 +119,12 @@ export function Add() {
     <>
       <Sheet open title={heading} onClose={close}>
         {!kind && <TypePicker label="What are you adding?" options={OPTIONS} onChange={pick} />}
+        {!kind && (
+          <>
+            <SecondaryButton onClick={() => cam.current?.click()}>Take a photo</SecondaryButton>
+            <input ref={cam} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo from the sheet" onChange={(e) => void takePhoto(e.target.files)} />
+          </>
+        )}
         {kind === 'template' && (
           <ul className="space-y-2">
             {Object.entries(CHECKLIST_TEMPLATES).map(([id, t]) => (

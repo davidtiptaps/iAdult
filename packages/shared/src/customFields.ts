@@ -7,10 +7,10 @@ import { addDays, isYmd } from './reminders.js';
 import type { Item } from './schemas/item.js';
 
 export const FIELD_DEF_TYPE = 'fielddef';
-export const CUSTOM_FIELD_KINDS = ['text', 'number', 'date', 'select', 'url', 'secret'] as const;
+export const CUSTOM_FIELD_KINDS = ['text', 'number', 'date', 'select', 'url', 'secret', 'file'] as const;
 export type CustomFieldKind = (typeof CUSTOM_FIELD_KINDS)[number];
 export const CUSTOM_FIELD_LABEL: Record<CustomFieldKind, string> = {
-  text: 'Text', number: 'Number', date: 'Date', select: 'Choice', url: 'Link', secret: 'Secret',
+  text: 'Text', number: 'Number', date: 'Date', select: 'Choice', url: 'Link', secret: 'Secret', file: 'File',
 };
 
 export interface CustomFieldDef {
@@ -81,6 +81,8 @@ export function validateFieldValue(def: Pick<CustomFieldDef, 'kind' | 'required'
       return typeof value === 'string' && def.options.includes(value) ? null : `${def.label} must be one of the choices`;
     case 'url':
       return typeof value === 'string' && /^https?:\/\/\S+$/i.test(value) ? null : `${def.label} must be a web link starting with http`;
+    case 'file':
+      return typeof value === 'string' && value.length > 0 ? null : `${def.label} must be a file`;
     default:
       return typeof value === 'string' ? null : `${def.label} must be text`;
   }
@@ -103,4 +105,55 @@ export function withCustomDue(data: Record<string, unknown>, due: string | null)
   const { customDue: _drop, ...rest } = data;
   void _drop;
   return due ? { ...rest, customDue: due } : rest;
+}
+
+/** Checks submitted values against the household's definitions for that kind of item. Returns the first error, or null. */
+export function validateCustomValues(
+  defs: Array<Pick<CustomFieldDef, 'id' | 'kind' | 'required' | 'options' | 'label'>>,
+  custom: Record<string, unknown>,
+  opts: { requireAll: boolean },
+): string | null {
+  for (const d of defs) {
+    if (!opts.requireAll && !(d.id in custom)) continue;
+    const err = validateFieldValue(d, custom[d.id]);
+    if (err) return err;
+  }
+  return null;
+}
+
+/** A saved set of fields (stored as an item of type "fieldtemplate" so it syncs). */
+export const FIELD_TEMPLATE_TYPE = 'fieldtemplate';
+export interface FieldTemplateEntry {
+  label: string;
+  kind: CustomFieldKind;
+  options: string[];
+  required: boolean;
+  remindDaysBefore: number | null;
+}
+
+export function templateEntries(defs: CustomFieldDef[]): FieldTemplateEntry[] {
+  return defs.map((d) => ({ label: d.label, kind: d.kind, options: d.options, required: d.required, remindDaysBefore: d.remindDaysBefore }));
+}
+
+export function readTemplate(item: Item): { id: string; name: string; entries: FieldTemplateEntry[] } | null {
+  if (item.type !== FIELD_TEMPLATE_TYPE || item.deletedAt) return null;
+  const raw: unknown = item.data.entries;
+  if (!Array.isArray(raw)) return null;
+  const entries: FieldTemplateEntry[] = [];
+  for (const e of raw as Array<Record<string, unknown> | null>) {
+    if (!e || typeof e.label !== 'string' || !isKind(e.kind)) continue;
+    entries.push({
+      label: e.label, kind: e.kind,
+      options: Array.isArray(e.options) ? e.options.filter((o): o is string => typeof o === 'string') : [],
+      required: e.required === true,
+      remindDaysBefore: typeof e.remindDaysBefore === 'number' ? e.remindDaysBefore : null,
+    });
+  }
+  return { id: item.id, name: item.title, entries };
+}
+
+/** Entries that are not already defined (same label, any case) for the target kind of item. */
+export function entriesToApply(entries: FieldTemplateEntry[], existing: CustomFieldDef[]): FieldTemplateEntry[] {
+  const have = new Set(existing.map((d) => d.label.trim().toLowerCase()));
+  return entries.filter((e) => !have.has(e.label.trim().toLowerCase()));
 }
