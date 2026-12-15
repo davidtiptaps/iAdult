@@ -19,6 +19,7 @@ import { createWebPushSender } from './services/webpush.js';
 import { itemRoutes } from './routes/items.js';
 import { syncRoutes } from './routes/sync.js';
 import { fileRoutes } from './routes/files.js';
+import { reminderActionRoutes } from './routes/reminder-actions.js';
 import { evaluateRules } from './services/reminders.js';
 import { startScheduler, type SchedulerState } from './scheduler.js';
 import { API_VERSION, readVersion } from './version.js';
@@ -162,6 +163,7 @@ export function buildApp({
       itemRoutes(api, svc, config, clock);
       syncRoutes(api, svc, clock);
       fileRoutes(api, svc, config, clock);
+      reminderActionRoutes(api, svc, clock);
       done();
     },
     { prefix: '/api' },

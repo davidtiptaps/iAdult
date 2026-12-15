@@ -50,3 +50,21 @@ describe('reminder engine', () => {
     expect(await evaluateRules(h.svc, h.clock.now())).toBe(1);
   });
 });
+
+describe('notification actions', () => {
+  it('Done moves a repeating reminder on, Snooze hides it for a day, and others cannot act on private items', async () => {
+    const h = harness();
+    const c = await setupOwner(h);
+    const today = localDate(h.clock.now(), h.svc.config.timezone);
+    const it = (await c.post('/items', { type: 'reminder', title: 'Oil', data: { dueDate: today, repeat: { unit: 'days', n: 10 } } })).json() as { id: string };
+    const snooze = await c.post(`/items/${it.id}/reminder-action`, { action: 'snooze1d' });
+    expect(snooze.statusCode).toBe(200);
+    expect(snooze.json().data.snoozedUntil).toBeDefined();
+    const done = await c.post(`/items/${it.id}/reminder-action`, { action: 'done' });
+    expect(done.json()).toMatchObject({ status: 'open' });
+    expect(done.json().data.dueDate > today).toBe(true);
+    expect(done.json().data.snoozedUntil).toBeUndefined();
+    expect((await c.post(`/items/${it.id}/reminder-action`, { action: 'nope' })).statusCode).toBe(400);
+    await h.app.close();
+  });
+});

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { completeReminder, isYmd, snoozeReminder, type Item } from '@iadult/shared';
 import { useMe } from '../lib/auth';
+import { localToday } from './Today';
 import { useItem } from '../lib/store/hooks';
 import { deleteItem, updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
 import { DocumentSection } from './DocumentSection';
-import { Card, EmptyState, fieldCls, Header, Page, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
+import { Card, EmptyState, fieldCls, Header, Page, PrimaryButton, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
 
 const VIS: Record<string, string> = { household: 'Everyone in the household', private: 'Only me', shared: 'People I chose' };
 
@@ -81,6 +83,16 @@ export function ItemDetail() {
           <Toggle checked={item.pinned} label="Pin to Today" onChange={(v) => void updateItem(user, item.id, { pinned: v })} />
         </div>
       </Card>
+      {item.type !== 'document' && isYmd(item.data.dueDate) && item.status !== 'done' && (
+        <Card className="space-y-3">
+          <h2 className="text-base font-semibold">Reminder</h2>
+          <PrimaryButton onClick={() => void updateItem(user, item.id, completeReminder(item.data, localToday()) as Partial<Item>)}>Mark done</PrimaryButton>
+          <div className="grid grid-cols-2 gap-3">
+            <SecondaryButton onClick={() => void updateItem(user, item.id, { data: snoozeReminder(item.data, localToday(), 1) as Item['data'] })}>Snooze 1 day</SecondaryButton>
+            <SecondaryButton onClick={() => void updateItem(user, item.id, { data: snoozeReminder(item.data, localToday(), 7) as Item['data'] })}>Snooze 1 week</SecondaryButton>
+          </div>
+        </Card>
+      )}
       {item.type === 'document' && <DocumentSection item={item} user={user} canEdit={canEdit} />}
       {canEdit && (
         <SecondaryButton
