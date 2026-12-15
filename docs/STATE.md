@@ -30,6 +30,8 @@
 
 - Daily digest (doc 05 5.1): server sends one notice per person per day at their digest time (Settings), listing overdue and next-7-days items they are assigned or watch and can see; none on empty days; respects category switch and quiet hours (a digest inside quiet hours is stored, not pushed). Taps open Today; Done/Snooze live on each item (iPhone shows no notification buttons). services/digest.ts, test in reminders.test.ts.
 
+- Vehicle detail (doc 05 4.2) + usage-based reminders: packages/shared/src/vehicles.ts (logOdometer, projectUsageDue from 90-day average, completeService, presets, getVehicleSummary, derived dueDate so Today/digest pick it up); apps/web VehicleDetail.tsx (Next service card, odometer log, insurance renewal, maintenance list with Done sheet, history); Add accepts Vehicle. Stored in item.data, no server change. Not built: custom fields card (needs 4.5), linked documents, attachments on a service.
+
 ## Next 5 tasks
 1. iPhone acceptance run for v0.1 (docs/ACCEPTANCE-V0.1.md: needs `tailscale serve`), then merge doc 05 to main on David's OK.
 2. David picks the next doc 05 feature (vehicles, chores, custom fields, Add sheet, Search, Settings) and approves its mockup.
