@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
 import type { ItemDto, Person, Visibility } from '../lib/types';
+import type { Repeat } from '@iadult/shared';
+import { fieldCls } from './ui';
 import { Avatar, btnPrimary, btnSecondary, inputCls, muted } from './Avatar';
 
 export interface VisibilityValue {
@@ -183,5 +185,38 @@ export function AssigneePicker({
         </ul>
       </div>
     </fieldset>
+  );
+}
+
+const REPEATS: { key: string; label: string; value: Repeat | null }[] = [
+  { key: 'none', label: "Doesn't repeat", value: null },
+  { key: 'd1', label: 'Every day', value: { unit: 'days', n: 1 } },
+  { key: 'd7', label: 'Every week', value: { unit: 'days', n: 7 } },
+  { key: 'd14', label: 'Every 2 weeks', value: { unit: 'days', n: 14 } },
+  { key: 'm1', label: 'Every month', value: { unit: 'months', n: 1 } },
+  { key: 'm3', label: 'Every 3 months', value: { unit: 'months', n: 3 } },
+  { key: 'm6', label: 'Every 6 months', value: { unit: 'months', n: 6 } },
+  { key: 'y1', label: 'Every year', value: { unit: 'years', n: 1 } },
+];
+const repeatKey = (r: Repeat | null) => REPEATS.find((o) => o.value && r && o.value.unit === r.unit && o.value.n === r.n)?.key ?? (r ? 'custom' : 'none');
+
+/** A native select, so iOS shows its own wheel. Repeats count from the day it is marked done. */
+export function RepeatPicker({ value, onChange, disabled }: { value: Repeat | null; onChange: (r: Repeat | null) => void; disabled?: boolean }) {
+  const key = repeatKey(value);
+  return (
+    <label className="block">
+      <span className="mb-1 block font-medium">Repeat</span>
+      <select
+        className={fieldCls}
+        value={key}
+        disabled={disabled}
+        onChange={(e) => onChange(REPEATS.find((o) => o.key === e.target.value)?.value ?? null)}
+      >
+        {key === 'custom' && value && <option value="custom">{`Every ${value.n} ${value.unit}`}</option>}
+        {REPEATS.map((o) => (
+          <option key={o.key} value={o.key}>{o.label}</option>
+        ))}
+      </select>
+    </label>
   );
 }

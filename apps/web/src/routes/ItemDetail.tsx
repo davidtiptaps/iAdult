@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { completeReminder, isYmd, snoozeReminder, type Item } from '@iadult/shared';
+import { completeReminder, isYmd, snoozeReminder, type Item, type Repeat } from '@iadult/shared';
 import { useMe } from '../lib/auth';
 import { localToday } from './Today';
 import { useItem } from '../lib/store/hooks';
 import { deleteItem, updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
+import { RepeatPicker } from '../components/Pickers';
 import { DocumentSection } from './DocumentSection';
 import { Card, EmptyState, fieldCls, Header, Page, PrimaryButton, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
 
@@ -64,6 +65,16 @@ export function ItemDetail() {
             }}
           />
         </label>
+        )}
+        {item.type !== 'document' && due && (
+          <RepeatPicker
+            value={(item.data.repeat as Repeat | undefined) ?? null}
+            disabled={!canEdit}
+            onChange={(r) => {
+              const rest = Object.fromEntries(Object.entries(item.data).filter(([k]) => k !== 'repeat'));
+              void updateItem(user, item.id, { data: r ? { ...rest, repeat: { unit: r.unit, n: r.n } } : rest });
+            }}
+          />
         )}
         <label className="block">
           <span className="mb-1 block text-sm text-ink-2">Notes</span>

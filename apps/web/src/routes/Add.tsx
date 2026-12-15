@@ -5,7 +5,8 @@ import { createItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
 import { syncNow } from '../lib/store/sync';
 import { EmptyState, fieldCls, Header, Page, PrimaryButton, SecondaryButton } from '../components/ui';
-import { AssigneePicker, VisibilitySheet, type AssignValue, type VisibilityValue } from '../components/Pickers';
+import type { Repeat } from '@iadult/shared';
+import { AssigneePicker, RepeatPicker, VisibilitySheet, type AssignValue, type VisibilityValue } from '../components/Pickers';
 
 export function Add() {
   const me = useMe().data;
@@ -15,6 +16,7 @@ export function Add() {
   const [title, setTitle] = useState('');
   const [type, setType] = useState('reminder');
   const [due, setDue] = useState('');
+  const [repeat, setRepeat] = useState<Repeat | null>(null);
   const [vis, setVis] = useState<VisibilityValue>({ visibility: 'household', sharedWith: [] });
   const [assign, setAssign] = useState<AssignValue>({ assigneeId: null, watcherIds: [], rotation: null });
   const [sheet, setSheet] = useState(false);
@@ -30,7 +32,7 @@ export function Add() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!user || !title.trim()) return;
-    await createItem(user, { type, title: title.trim(), status: 'open', data: due ? { dueDate: due } : {}, ...vis, ...assign });
+    await createItem(user, { type, title: title.trim(), status: 'open', data: due ? { dueDate: due, ...(repeat ? { repeat } : {}) } : {}, ...vis, ...assign });
     void syncNow();
     nav('/items');
   };
@@ -54,6 +56,7 @@ export function Add() {
           <span className="mb-1 block font-medium">Due date</span>
           <input className={fieldCls} type="date" value={due} onChange={(e) => setDue(e.target.value)} />
         </label>
+        {due && <RepeatPicker value={repeat} onChange={setRepeat} />}
         <SecondaryButton onClick={() => setSheet(true)}>Who can see: {visLabel}</SecondaryButton>
         <AssigneePicker value={assign} people={people} onChange={setAssign} />
         <PrimaryButton type="submit" disabled={!title.trim()}>Save</PrimaryButton>
