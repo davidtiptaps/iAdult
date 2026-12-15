@@ -12,7 +12,7 @@ export function FilePreview({ file, sensitive }: { file?: FileMeta; sensitive: b
       let made: string | null = null;
       void store().pendingFiles.get(file.id).then((p) => {
         if (p) {
-          made = URL.createObjectURL(p.blob);
+          made = URL.createObjectURL(new Blob([p.data], { type: p.mime }));
           setUrl(made);
         }
       });

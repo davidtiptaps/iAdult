@@ -30,7 +30,7 @@ export function DocumentSection({ item, user, canEdit }: { item: Item; user: Loc
   const open = async (fileId: string, retry = true): Promise<void> => {
     if (fileId.startsWith('tmp-')) {
       const p = await store().pendingFiles.get(fileId);
-      if (p) window.open(URL.createObjectURL(p.blob), '_blank');
+      if (p) window.open(URL.createObjectURL(new Blob([p.data], { type: p.mime })), '_blank');
       return;
     }
     const res = await apiFetch(`/api/files/${fileId}`);

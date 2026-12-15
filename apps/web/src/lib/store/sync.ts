@@ -119,7 +119,7 @@ export async function uploadPending(): Promise<void> {
     const res = await apiFetch(`/api/files?name=${encodeURIComponent(f.name)}${f.sensitive ? '&sensitive=1' : ''}`, {
       method: 'POST',
       headers: { 'content-type': f.mime || 'application/octet-stream' },
-      body: f.blob,
+      body: new Blob([f.data], { type: f.mime }),
     });
     if (res.ok) {
       const { id } = (await res.json()) as { id: string };

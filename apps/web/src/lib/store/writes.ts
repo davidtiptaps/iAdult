@@ -103,7 +103,7 @@ export async function createDocument(user: LocalUser, doc: NewDocument): Promise
   const metas: FileMeta[] = [];
   for (const f of doc.files) {
     const tempId = `tmp-${uuidv7()}`;
-    await db.pendingFiles.put({ tempId, blob: f.blob, name: f.name, mime: f.mime, sensitive: doc.sensitive });
+    await db.pendingFiles.put({ tempId, data: await f.blob.arrayBuffer(), name: f.name, mime: f.mime, sensitive: doc.sensitive });
     metas.push({ id: tempId, name: f.name, mime: f.mime, size: f.blob.size });
   }
   return createItem(user, {
@@ -132,7 +132,7 @@ export async function renewDocumentLocal(
   const metas: FileMeta[] = [];
   for (const f of next.files) {
     const tempId = `tmp-${uuidv7()}`;
-    await db.pendingFiles.put({ tempId, blob: f.blob, name: f.name, mime: f.mime, sensitive: item.sensitive });
+    await db.pendingFiles.put({ tempId, data: await f.blob.arrayBuffer(), name: f.name, mime: f.mime, sensitive: item.sensitive });
     metas.push({ id: tempId, name: f.name, mime: f.mime, size: f.blob.size });
   }
   await updateItem(user, item.id, { data: renewDocument(item.data, { files: metas, expiresAt: next.expiresAt }, today) as never });

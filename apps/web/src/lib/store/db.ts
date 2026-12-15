@@ -6,7 +6,8 @@ export interface OutboxRow extends SyncMutation {
 }
 export interface PendingFile {
   tempId: string;
-  blob: Blob;
+  /** Raw bytes (not a Blob): Safari can refuse to store Blob or File objects in IndexedDB. */
+  data: ArrayBuffer;
   name: string;
   mime: string;
   sensitive: boolean;

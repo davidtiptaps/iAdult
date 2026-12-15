@@ -20,6 +20,7 @@ export function NewDocument() {
   const [sensitive, setSensitive] = useState(false);
   const [onlyMe, setOnlyMe] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const cam = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLInputElement>(null);
   const canSensitive = me?.user.role === 'owner' || !!me?.user.canSeeSensitive;
@@ -35,16 +36,20 @@ export function NewDocument() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!user || !title.trim() || files.length === 0) return;
-    await createDocument(user, {
-      title: title.trim(),
-      category,
-      expiresAt: expiresAt || undefined,
-      sensitive,
-      visibility: onlyMe ? 'private' : 'household',
-      files,
-    });
-    void syncNow();
-    nav('/docs');
+    try {
+      await createDocument(user, {
+        title: title.trim(),
+        category,
+        expiresAt: expiresAt || undefined,
+        sensitive,
+        visibility: onlyMe ? 'private' : 'household',
+        files,
+      });
+      void syncNow();
+      nav('/docs');
+    } catch {
+      setError('Could not save the file on this phone. Try again, or choose a smaller file.');
+    }
   };
   return (
     <Page>
@@ -92,6 +97,7 @@ export function NewDocument() {
             </div>
           )}
         </Card>
+        {error && <p role="alert" className="text-danger">{error}</p>}
         <PrimaryButton type="submit" disabled={!title.trim() || files.length === 0 || busy}>Save document</PrimaryButton>
       </form>
     </Page>
