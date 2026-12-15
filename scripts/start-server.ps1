@@ -120,11 +120,11 @@ try {
   if ($pnpm) {
     $serverCmd = "`"$pnpm`" --filter @iadult/server dev"
     $webCmd = "`"$pnpm`" --filter @iadult/web exec vite --port $WebPort --host 127.0.0.1 $bypass"
-    $buildCmd = "`"$pnpm`" --filter @iadult/web exec vite build --watch"
+    $buildCmd = "cd /d `"$repo`" && `"$node`" `"$repo\scripts\web-autobuild.mjs`""
   } else {
     $serverCmd = "cd /d `"$repo\apps\server`" && `"$node`" `"$repo\apps\server\node_modules\tsx\dist\cli.mjs`" watch src/server.ts"
     $webCmd = "cd /d `"$repo\apps\web`" && `"$node`" `"$repo\apps\web\node_modules\vite\bin\vite.js`" --port $WebPort --host 127.0.0.1 $bypass"
-    $buildCmd = "cd /d `"$repo\apps\web`" && `"$node`" `"$repo\apps\web\node_modules\vite\bin\vite.js`" build --watch"
+    $buildCmd = "cd /d `"$repo`" && `"$node`" `"$repo\scripts\web-autobuild.mjs`""
   }
   $procs += Start-Child 'server' $serverCmd
   $procs += Start-Child 'web' $webCmd
