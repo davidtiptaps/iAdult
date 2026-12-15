@@ -99,7 +99,7 @@ export function peopleRoutes(app: FastifyInstance, svc: AuthService): void {
         quietHoursStart: Hhmm.optional(),
         quietHoursEnd: Hhmm.optional(),
         digestTime: Hhmm.optional(),
-        categories: z.record(z.enum(NOTIFICATION_CATEGORIES), z.boolean()).optional(),
+        categories: z.partialRecord(z.enum(NOTIFICATION_CATEGORIES), z.boolean()).optional(),
         units: z.record(z.string(), z.string()).optional(),
       })
       .safeParse(req.body);

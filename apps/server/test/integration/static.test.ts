@@ -50,8 +50,10 @@ describe('static PWA hosting', () => {
   });
 
   it('serves the API under /api', async () => {
+    // Items need a signed-in user (401 proves the route is served, not the SPA fallback).
     const res = await app.inject({ method: 'GET', url: '/api/items' });
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: '/api/setup/status' })).statusCode).toBe(200);
     const v = await app.inject({ method: 'GET', url: '/api/version' });
     expect(v.json()).toMatchObject({ api: 1 });
   });
@@ -69,7 +71,7 @@ describe('API version check', () => {
     expect(old.json().message).toContain('out of date');
     const ok = await app.inject({
       method: 'GET',
-      url: '/api/items',
+      url: '/api/setup/status',
       headers: { 'x-api-version': '1' },
     });
     expect(ok.statusCode).toBe(200);
