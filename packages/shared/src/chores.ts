@@ -39,8 +39,33 @@ const repeatOf = (d: Record<string, unknown>): Repeat | null => {
     : null;
 };
 
+/** Seasonal window: data.season = { from: "MM-DD", to: "MM-DD" }. The window may wrap the new year (Nov-Mar). */
+export interface Season { from: string; to: string }
+const isMd = (v: unknown): v is string => typeof v === 'string' && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
+export function seasonOf(d: Record<string, unknown>): Season | null {
+  const s = d.season as { from?: unknown; to?: unknown } | undefined;
+  return s && isMd(s.from) && isMd(s.to) ? { from: s.from, to: s.to } : null;
+}
+export function inSeason(d: Record<string, unknown>, ymd: string): boolean {
+  const s = seasonOf(d);
+  if (!s) return true;
+  const md = ymd.slice(5);
+  return s.from <= s.to ? md >= s.from && md <= s.to : md >= s.from || md <= s.to;
+}
+/** First date on or after `ymd` that is inside the window (within 366 days). */
+export function nextInSeason(d: Record<string, unknown>, ymd: string): string {
+  if (inSeason(d, ymd)) return ymd;
+  const s = seasonOf(d)!;
+  const year = Number(ymd.slice(0, 4));
+  for (const y of [year, year + 1]) {
+    const cand = `${y}-${s.from}`;
+    if (cand >= ymd) return cand;
+  }
+  return ymd;
+}
+
 /** The next due date after finishing on `today`; null when the chore does not repeat. */
-export function nextOccurrence(data: Record<string, unknown>, today: string): string | null {
+function nextRaw(data: Record<string, unknown>, today: string): string | null {
   const days = weekdaysOf(data);
   if (days.length) {
     for (let i = 1; i <= 7; i++) if (days.includes(dow(addDays(today, i)))) return addDays(today, i);
@@ -51,6 +76,11 @@ export function nextOccurrence(data: Record<string, unknown>, today: string): st
   let next = addRepeat(data.dueDate, rep);
   while (next <= today) next = addRepeat(next, rep); // fixed schedule: skip missed slots
   return next;
+}
+
+export function nextOccurrence(data: Record<string, unknown>, today: string): string | null {
+  const n = nextRaw(data, today);
+  return n ? nextInSeason(data, n) : null;
 }
 
 /** Next person in the rotation after `current` (first person when current is not listed). */
@@ -122,10 +152,11 @@ function dueText(dueDate: string | null, today: string, data: Record<string, unk
   return `${freq} · ${when}`;
 }
 
-export function listChores(items: ChoreItem[], o: { today: string; roomId?: string | null; assigneeId?: string | null }): ChoreRow[] {
+export function listChores(items: ChoreItem[], o: { today: string; roomId?: string | null; assigneeId?: string | null; includeOffSeason?: boolean }): ChoreRow[] {
   const ws = weekStart(o.today);
   const rows = live(items)
     .filter((i) => (!o.roomId || (i.data.room ?? '') === o.roomId) && (!o.assigneeId || i.assigneeId === o.assigneeId))
+    .filter((i) => o.includeOffSeason || inSeason(i.data, o.today))
     .map((i): ChoreRow => {
       const due = isYmd(i.data.dueDate) ? i.data.dueDate : null;
       const last = completionsOf(i.data).at(-1) ?? null;
@@ -140,10 +171,37 @@ export function listChores(items: ChoreItem[], o: { today: string; roomId?: stri
   return rows.sort((a, b) => rank(a) - rank(b) || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9') || a.title.localeCompare(b.title));
 }
 
-/** Rooms in use plus the defaults, in a stable order. */
-export function listRooms(items: ChoreItem[], extra: string[] = []): string[] {
+export const ROOM_LIST_TYPE = 'roomlist';
+
+/** Saved room order (an item of type "roomlist", data.rooms). Null when never customised. */
+export function savedRooms(items: Array<{ type: string; data: Record<string, unknown>; deletedAt?: string | null }>): string[] | null {
+  const it = items.find((i) => i.type === ROOM_LIST_TYPE && !i.deletedAt);
+  return it && Array.isArray(it.data.rooms) ? (it.data.rooms as unknown[]).filter((r): r is string => typeof r === 'string' && !!r) : null;
+}
+
+/** Rooms in order: the saved order if there is one (plus any room chores use), otherwise defaults plus rooms in use. */
+export function listRooms(items: ChoreItem[], extra: string[] = [], saved: string[] | null = null): string[] {
   const used = live(items).map((i) => i.data.room).filter((r): r is string => typeof r === 'string' && !!r);
-  return [...new Set([...DEFAULT_ROOMS, ...used, ...extra])];
+  return [...new Set([...(saved ?? DEFAULT_ROOMS), ...used, ...extra])];
+}
+
+/** Chore ids whose room must change when a room is renamed. */
+export function choresInRoom(items: ChoreItem[], room: string): string[] {
+  return live(items).filter((i) => i.data.room === room).map((i) => i.id);
+}
+
+export function renameRoomList(rooms: string[], from: string, to: string): string[] {
+  const t = to.trim();
+  if (!t) return rooms;
+  return [...new Set(rooms.map((r) => (r === from ? t : r)))];
+}
+
+export function moveRoom(rooms: string[], from: number, to: number): string[] {
+  if (from === to || from < 0 || to < 0 || from >= rooms.length || to >= rooms.length) return rooms;
+  const out = [...rooms];
+  const [m] = out.splice(from, 1);
+  out.splice(to, 0, m!);
+  return out;
 }
 
 // ---- checklists ----

@@ -65,3 +65,24 @@ describe('checklists', () => {
     expect(cloneChecklistTemplate('nope', String)).toBeNull();
   });
 });
+
+describe('seasonal windows and rooms', async () => {
+  const m = await import('../../src/chores.js');
+  it('knows in and out of season, including a window over New Year', () => {
+    expect(m.inSeason({ season: { from: '04-01', to: '10-31' } }, '2026-07-01')).toBe(true);
+    expect(m.inSeason({ season: { from: '04-01', to: '10-31' } }, '2026-12-16')).toBe(false);
+    expect(m.inSeason({ season: { from: '11-01', to: '03-31' } }, '2026-12-16')).toBe(true);
+    expect(m.inSeason({}, '2026-12-16')).toBe(true);
+  });
+  it('hides off-season chores and jumps the next due date to the window start', () => {
+    const lawn = mk({ dueDate: '2026-10-20', repeat: { unit: 'days', n: 14 }, season: { from: '04-01', to: '10-31' } });
+    expect(m.listChores([lawn], { today: '2026-12-16' })).toHaveLength(0);
+    expect(m.listChores([lawn], { today: '2026-12-16', includeOffSeason: true })).toHaveLength(1);
+    expect(m.nextOccurrence(lawn.data, '2026-10-25')).toBe('2027-04-01');
+  });
+  it('renames and reorders rooms', () => {
+    expect(m.renameRoomList(['A', 'B'], 'A', 'C')).toEqual(['C', 'B']);
+    expect(m.moveRoom(['A', 'B', 'C'], 2, 0)).toEqual(['C', 'A', 'B']);
+    expect(m.listRooms([], [], ['X', 'Y'])).toEqual(['X', 'Y']);
+  });
+});
