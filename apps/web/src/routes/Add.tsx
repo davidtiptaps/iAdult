@@ -6,7 +6,7 @@ import { createDocument, createItem, updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
 import { useItems } from '../lib/store/hooks';
 import { syncNow } from '../lib/store/sync';
-import { fieldCls, PrimaryButton, SecondaryButton, Sheet, TypePicker } from '../components/ui';
+import { fieldCls, PrimaryButton, SecondaryButton, Sheet } from '../components/ui';
 import {
   addMaintenanceRule, CHECKLIST_TEMPLATES, cloneChecklistTemplate, completeService, logOdometer, MAINTENANCE_PRESETS, QUICK_LABELS, quickItem,
   rulesOf, suggestDefaults, type Item, type QuickType, type Repeat,
@@ -118,12 +118,23 @@ export function Add() {
   return (
     <>
       <Sheet open title={heading} onClose={close}>
-        {!kind && <TypePicker label="What are you adding?" options={OPTIONS} onChange={pick} />}
         {!kind && (
-          <>
+          <ul aria-label="What are you adding?" className="grid grid-cols-2 gap-3">
+            {OPTIONS.map(({ value: v, label: l, icon: Icon }) => (
+              <li key={v} className={v === 'template' ? 'col-span-2' : ''}>
+                <button type="button" onClick={() => pick(v)} className="flex min-h-14 w-full items-center gap-3 whitespace-nowrap rounded-card bg-card p-4 text-left font-semibold text-ink shadow-card">
+                  <Icon size={22} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
+                  {l}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!kind && (
+          <div className="mt-4 pb-2">
             <SecondaryButton onClick={() => cam.current?.click()}>Take a photo</SecondaryButton>
             <input ref={cam} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo from the sheet" onChange={(e) => void takePhoto(e.target.files)} />
-          </>
+          </div>
         )}
         {kind === 'template' && (
           <ul className="space-y-2">
