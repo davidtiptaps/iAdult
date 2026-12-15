@@ -10,6 +10,7 @@ import { Settings } from './routes/Settings';
 import { Setup } from './routes/Setup';
 import { Join } from './routes/Join';
 import { SignIn } from './routes/SignIn';
+import { Gallery } from './routes/Gallery';
 
 const Shell = ({ children, tabs }: { children: React.ReactNode; tabs: boolean }) => (
   <div className="min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
@@ -24,6 +25,7 @@ export function App() {
   const setup = useSetupStatus();
 
   // Public pages work whether or not anyone is signed in.
+  if (import.meta.env.DEV && loc.pathname === '/dev/gallery') return <Gallery />;
   if (loc.pathname === '/setup') return <Shell tabs={false}><Setup /></Shell>;
   if (loc.pathname.startsWith('/join/')) {
     return (
