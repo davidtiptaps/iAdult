@@ -5,10 +5,7 @@ David does the clicks; Claude watches the results. Do these in order.
 ## A. One-time: let the iPhone reach the laptop (about 10 minutes)
 
 1. On the laptop, double-click **Start iAdult Server** (the start window stays open).
-2. Open **PowerShell** (Start menu, type PowerShell) and paste, one at a time:
-   - `tailscale serve --bg 8787`
-   - `tailscale serve status`
-   It should show `https://tiptap.tail5b0c9d.ts.net` and "tailnet only". If it says "Funnel on", paste `tailscale serve reset` and tell Claude.
+2. Double-click **Publish to phone** (in the iAdult folder). The window should list `https://tiptap.tail5b0c9d.ts.net` and "tailnet only". If it says "Funnel on", close it and tell Claude. (**Stop publishing to phone** undoes it.)
 3. On the iPhone: Tailscale app on, signed in to the same account.
 4. In **Safari** open `https://tiptap.tail5b0c9d.ts.net`.
 
