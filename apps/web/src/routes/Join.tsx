@@ -129,7 +129,7 @@ export function Join() {
           <input className={inputCls} inputMode="numeric" type="password" autoComplete="new-password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))} />
         </label>
         {error && (
-          <p role="alert" className="rounded-lg bg-red-100 p-3 text-red-900 dark:bg-red-950 dark:text-red-100">
+          <p role="alert" className="rounded-lg border border-danger bg-card p-3 text-danger">
             {error}
           </p>
         )}

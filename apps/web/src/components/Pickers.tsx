@@ -42,7 +42,7 @@ export function VisibilitySheet({
   );
   return (
     <div role="dialog" aria-modal="true" aria-label="Who can see this" className="fixed inset-0 z-20 flex items-end bg-black/40">
-      <div className="mx-auto w-full max-w-xl rounded-t-2xl bg-white p-5 dark:bg-slate-900">
+      <div className="mx-auto w-full max-w-xl rounded-t-2xl bg-card p-5 text-ink">
         <h2 className="mb-2 text-lg font-semibold">Who can see this?</h2>
         {opt('household', 'Household', 'Everyone in the household')}
         {opt('private', 'Only me', 'Hidden from other people, including the Owner')}
@@ -72,7 +72,7 @@ export function VisibilitySheet({
                   {cur && (
                     <select
                       aria-label={`${p.name} can`}
-                      className="rounded border border-slate-400 bg-white p-2 dark:bg-slate-800"
+                      className="rounded border border-ink-2/50 bg-page p-2 text-ink"
                       value={cur.level}
                       onChange={(e) =>
                         setDraft({
@@ -172,7 +172,7 @@ export function AssigneePicker({
         <ul className="flex flex-wrap gap-2">
           {people.map((p) => (
             <li key={p.id}>
-              <label className="flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 px-3 dark:border-slate-700">
+              <label className="flex min-h-[44px] items-center gap-2 rounded-lg border border-line px-3">
                 <input
                   type="checkbox"
                   checked={value.watcherIds.includes(p.id)}

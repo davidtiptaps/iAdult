@@ -44,7 +44,7 @@ export function SignIn() {
     <section className="space-y-5">
       <h1 className="text-2xl font-semibold">Sign in</h1>
       {error && (
-        <p role="alert" className="rounded-lg bg-red-100 p-3 text-red-900 dark:bg-red-950 dark:text-red-100">
+        <p role="alert" className="rounded-lg border border-danger bg-card p-3 text-danger">
           {error}
         </p>
       )}
@@ -62,7 +62,7 @@ export function SignIn() {
             {people.data?.map((p) => (
               <li key={p.id}>
                 <button
-                  className="flex w-full flex-col items-center gap-1 rounded-xl border border-slate-300 p-3 dark:border-slate-700"
+                  className="flex w-full flex-col items-center gap-1 rounded-xl border border-line bg-card p-3"
                   onClick={() => { setWho(p); setMode('pin'); setError(''); }}
                 >
                   <Avatar person={p} size={44} />

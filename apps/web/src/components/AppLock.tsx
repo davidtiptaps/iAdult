@@ -32,7 +32,7 @@ export function AppLock({ me, children }: { me: Me; children: React.ReactNode })
     <section className="space-y-4" aria-label="App locked">
       <h1 className="text-2xl font-semibold">Locked</h1>
       <p className="flex items-center gap-3"><Avatar person={me.user} /> {me.user.name}</p>
-      {error && <p role="alert" className="text-red-700 dark:text-red-300">{error}</p>}
+      {error && <p role="alert" className="text-danger">{error}</p>}
       {passkeysSupported() && (
         <button className={btnPrimary} onClick={() => void signInWithPasskey().then(unlock).catch((e) => setError(friendlyPasskeyError(e)))}>
           Unlock with Face ID

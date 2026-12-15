@@ -24,7 +24,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (c: 
           aria-checked={value === c}
           aria-label={`Color ${c}`}
           onClick={() => onChange(c)}
-          className={`h-11 w-11 rounded-full ${value === c ? 'ring-2 ring-slate-900 ring-offset-2 dark:ring-white' : ''}`}
+          className={`h-11 w-11 rounded-full ${value === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-page' : ''}`}
           style={{ background: c }}
         />
       ))}
@@ -173,7 +173,7 @@ export function Setup() {
           </span>
         </label>
         {error && (
-          <p role="alert" className="rounded-lg bg-red-100 p-3 text-red-900 dark:bg-red-950 dark:text-red-100">
+          <p role="alert" className="rounded-lg border border-danger bg-card p-3 text-danger">
             {error}
           </p>
         )}

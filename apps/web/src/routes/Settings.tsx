@@ -61,7 +61,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function ErrorLine({ error }: { error: unknown }) {
-  return error ? <p role="alert" className="text-red-700 dark:text-red-300">{(error as Error).message}</p> : null;
+  return error ? <p role="alert" className="text-danger">{(error as Error).message}</p> : null;
 }
 
 /** Turns on push for this device. Needs the installed Home Screen app and the server's key. */
@@ -293,7 +293,7 @@ function Members() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{p.name}{p.status === 'deactivated' && ' (deactivated)'}</p>
                 <p className={`text-sm ${muted}`}>
-                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-slate-900 dark:bg-slate-700 dark:text-slate-100">{ROLE_LABEL[p.role]}</span>{' '}
+                  <span className="rounded-full bg-page px-2 py-0.5 text-ink">{ROLE_LABEL[p.role]}</span>{' '}
                   last seen {when(p.lastSeenAt)}
                 </p>
               </div>
@@ -308,7 +308,7 @@ function Members() {
             <ul className="space-y-2">
               {invites.data.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-3">
-                  <span>{i.name} ({i.role}) <span className="rounded-full bg-amber-100 px-2 text-amber-900">{i.status === 'pending' ? 'Pending' : i.status}</span></span>
+                  <span>{i.name} ({i.role}) <span className="rounded-full bg-warn-chip px-2 text-on-warn-chip">{i.status === 'pending' ? 'Pending' : i.status}</span></span>
                   {i.status === 'pending' && <button className={btnSecondary} onClick={() => revoke.mutate(i.id)}>Revoke</button>}
                 </li>
               ))}
@@ -319,7 +319,7 @@ function Members() {
 
       {inviting && (
         <div role="dialog" aria-modal="true" aria-label="Invite person" className="fixed inset-0 z-20 flex items-end bg-black/40">
-          <div className="mx-auto max-h-[90dvh] w-full max-w-xl space-y-4 overflow-auto rounded-t-2xl bg-white p-5 dark:bg-slate-900">
+          <div className="mx-auto max-h-[90dvh] w-full max-w-xl space-y-4 overflow-auto rounded-t-2xl bg-card p-5 text-ink">
             <h2 className="text-lg font-semibold">Invite person</h2>
             {!created ? (
               <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); create.mutate(); }}>
@@ -355,7 +355,7 @@ function Members() {
 
       {edit && (
         <div role="dialog" aria-modal="true" aria-label={`Manage ${edit.name}`} className="fixed inset-0 z-20 flex items-end bg-black/40">
-          <div className="mx-auto w-full max-w-xl space-y-4 rounded-t-2xl bg-white p-5 dark:bg-slate-900">
+          <div className="mx-auto w-full max-w-xl space-y-4 rounded-t-2xl bg-card p-5 text-ink">
             <h2 className="text-lg font-semibold">Manage {edit.name}</h2>
             <label className="block">
               <span className="mb-1 block font-medium">Role</span>
