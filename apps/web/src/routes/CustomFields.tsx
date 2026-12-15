@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  CUSTOM_FIELD_KINDS, CUSTOM_FIELD_LABEL, fieldDefData, reorderIds, type CustomFieldKind,
+  CUSTOM_FIELD_KINDS, CUSTOM_FIELD_LABEL, FIELD_TEMPLATE_TYPE, entriesToApply, fieldDefData, reorderIds, templateEntries, type CustomFieldKind,
 } from '@iadult/shared';
 import { useMe } from '../lib/auth';
 import { useLocalUser } from '../lib/store/localUser';
-import { useFieldDefs } from '../lib/store/fieldDefs';
+import { useFieldDefs, useFieldTemplates } from '../lib/store/fieldDefs';
 import { createItem, deleteItem, updateItem } from '../lib/store/writes';
 import { Card, Chip, EmptyState, fieldCls, Header, ListRow, Page, PrimaryButton, SecondaryButton, Tabs } from '../components/ui';
 
@@ -23,6 +23,9 @@ export function CustomFields() {
   const [choices, setChoices] = useState('');
   const [remind, setRemind] = useState<number | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [required, setRequired] = useState(false);
+  const [tplName, setTplName] = useState('');
+  const templates = useFieldTemplates();
   const allowed = me?.user.role === 'owner' || me?.user.role === 'adult';
 
   if (!user || !me) return null;
@@ -41,10 +44,20 @@ export function CustomFields() {
     void createItem(user, {
       type: 'fielddef',
       title: label.trim(),
-      data: fieldDefData({ entityType: entity, kind, order: defs.length, options: kind === 'select' ? options : [], required: false, remindDaysBefore: kind === 'date' ? remind : null }) as never,
+      data: fieldDefData({ entityType: entity, kind, order: defs.length, options: kind === 'select' ? options : [], required, remindDaysBefore: kind === 'date' ? remind : null }) as never,
     });
-    setLabel(''); setChoices(''); setRemind(null); setKind('text');
+    setLabel(''); setChoices(''); setRemind(null); setKind('text'); setRequired(false);
   };
+  const saveTemplate = () => {
+    void createItem(user, { type: FIELD_TEMPLATE_TYPE, title: tplName.trim(), data: { entries: templateEntries(defs) } as never });
+    setTplName('');
+  };
+  const applyTemplate = (entries: ReturnType<typeof templateEntries>) => {
+    entriesToApply(entries, defs).forEach((e, i) => {
+      void createItem(user, { type: 'fielddef', title: e.label, data: fieldDefData({ entityType: entity, kind: e.kind, order: defs.length + i, options: e.options, required: e.required, remindDaysBefore: e.remindDaysBefore }) as never });
+    });
+  };
+  const patchDef = (d: (typeof defs)[number], patch: Partial<typeof d>) => void updateItem(user, d.id, { data: { ...fieldDefData({ ...d, ...patch }) } as never });
   const move = (i: number, to: number) => {
     const ids = reorderIds(defs.map((d) => d.id), i, to);
     ids.forEach((id, order) => {
@@ -64,12 +77,14 @@ export function CustomFields() {
               <ListRow
                 key={d.id}
                 title={d.label}
-                subtitle={d.remindDaysBefore != null ? `Reminds ${d.remindDaysBefore} days before` : undefined}
+                subtitle={[d.required ? 'Required' : '', d.remindDaysBefore != null ? `Reminds ${d.remindDaysBefore} days before` : ''].filter(Boolean).join(' · ') || undefined}
                 trailing={
                   <span className="flex items-center gap-2">
                     <Chip>{CUSTOM_FIELD_LABEL[d.kind]}</Chip>
                     <button type="button" aria-label={`Move ${d.label} up`} disabled={i === 0} className="min-h-11 px-2 disabled:opacity-30" onClick={() => move(i, i - 1)}>↑</button>
                     <button type="button" aria-label={`Move ${d.label} down`} disabled={i === defs.length - 1} className="min-h-11 px-2 disabled:opacity-30" onClick={() => move(i, i + 1)}>↓</button>
+                    <button type="button" aria-label={`${d.required ? 'Make optional' : 'Make required'}: ${d.label}`} className="min-h-11 px-2 text-sm" onClick={() => patchDef(d, { required: !d.required })}>{d.required ? 'Optional' : 'Required'}</button>
+                    <button type="button" aria-label={`Archive ${d.label}`} className="min-h-11 px-2 text-sm" onClick={() => void updateItem(user, d.id, { archivedAt: new Date().toISOString() })}>Archive</button>
                     <button type="button" aria-label={`Delete ${d.label}`} className="min-h-11 px-2 text-danger" onClick={() => setConfirmId(d.id)}>Delete</button>
                   </span>
                 }
@@ -100,7 +115,24 @@ export function CustomFields() {
             {LEAD_DAYS.map((n) => <Chip key={n} selected={remind === n} onClick={() => setRemind(remind === n ? null : n)}>{n} days</Chip>)}
           </div>
         )}
+        <div className="flex items-center gap-2"><Chip selected={required} onClick={() => setRequired(!required)}>Required</Chip></div>
         <PrimaryButton disabled={!canAdd} onClick={add}>Add field</PrimaryButton>
+      </Card>
+      <Card className="space-y-3">
+        <h2 className="text-base font-semibold">Templates</h2>
+        {templates.length === 0 && <p className="text-sm text-ink-2">Save these fields as a template to reuse them on another kind of item.</p>}
+        {templates.map((t) => (
+          <div key={t.id} className="flex items-center justify-between gap-2">
+            <span className="text-sm">{t.name} ({t.entries.length})</span>
+            <SecondaryButton onClick={() => applyTemplate(t.entries)}>Apply to {ENTITIES[entity]!.toLowerCase()}</SecondaryButton>
+          </div>
+        ))}
+        {defs.length > 0 && (
+          <div className="flex gap-2">
+            <input className={fieldCls} aria-label="Template name" placeholder="Template name" value={tplName} onChange={(e) => setTplName(e.target.value)} />
+            <PrimaryButton disabled={!tplName.trim()} onClick={saveTemplate}>Save as template</PrimaryButton>
+          </div>
+        )}
       </Card>
     </Page>
   );

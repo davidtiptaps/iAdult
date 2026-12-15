@@ -10,7 +10,7 @@ import { accessTombstones, itemAccess, items, users } from '../db/schema.js';
 import { audit } from '../services/audit.js';
 import { effectiveAssignee } from '../services/assignment.js';
 import { notify } from '../services/notifications.js';
-import { openCustom, sealCustom, secretFieldIds } from '../services/secrets.js';
+import { checkCustom, openCustom, sealCustom, secretFieldIds } from '../services/secrets.js';
 
 type Row = typeof items.$inferSelect;
 
@@ -187,6 +187,8 @@ export function itemRoutes(
     if (!checkAssignees(a, [b.data.assigneeId, ...b.data.watcherIds, ...(b.data.rotation?.userIds ?? []), ...b.data.sharedWith.map((s) => s.userId)])) {
       return reply.code(400).send({ error: 'unknown_person', message: 'That person is not in this household.' });
     }
+    const customErr = checkCustom(db, a.user.householdId, b.data.type, b.data.custom, false);
+    if (customErr) return reply.code(400).send({ error: 'invalid_custom_field', message: customErr });
     const now = clock.now().toISOString();
     const id = b.data.id ?? uuidv7();
     if (db.select({ id: items.id }).from(items).where(eq(items.id, id)).get()) {
@@ -281,6 +283,10 @@ export function itemRoutes(
     const before = whoCanSee(l.row, l.shared, l.now, l.active);
     const prevAssignee = l.res.assigneeId ?? null;
     const { sharedWith, ...rest } = b.data;
+    if (rest.custom) {
+      const customErr = checkCustom(db, a.user.householdId, l.row.type, rest.custom, false);
+      if (customErr) return reply.code(400).send({ error: 'invalid_custom_field', message: customErr });
+    }
     if (rest.custom) rest.custom = sealCustom(rest.custom, secretFieldIds(db, a.user.householdId), config.filesKey) as typeof rest.custom;
     const nowIso = clock.now().toISOString();
     const row = db

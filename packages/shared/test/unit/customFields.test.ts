@@ -35,3 +35,21 @@ describe('custom fields', () => {
     expect(withCustomDue(data, null)).toEqual({ dueDate: '2027-05-01' });
   });
 });
+
+describe('file fields, templates and validateCustomValues', async () => {
+  const m = await import('../../src/customFields.js');
+  it('validates file values and required fields', () => {
+    const def = { id: 'f1', kind: 'file' as const, required: true, options: [], label: 'Manual' };
+    expect(m.validateCustomValues([def], {}, { requireAll: true })).toMatch(/required/);
+    expect(m.validateCustomValues([def], {}, { requireAll: false })).toBeNull();
+    expect(m.validateCustomValues([def], { f1: 'file-id' }, { requireAll: true })).toBeNull();
+  });
+  it('skips template entries already defined', () => {
+    const entries = [
+      { label: 'Plate', kind: 'text' as const, options: [], required: false, remindDaysBefore: null },
+      { label: 'Manual', kind: 'file' as const, options: [], required: false, remindDaysBefore: null },
+    ];
+    const existing = [{ id: 'a', entityType: 'vehicle', label: 'plate', kind: 'text' as const, order: 0, options: [], required: false, remindDaysBefore: null }];
+    expect(m.entriesToApply(entries, existing).map((e) => e.label)).toEqual(['Manual']);
+  });
+});

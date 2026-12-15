@@ -97,6 +97,13 @@ export interface NewDocument {
   files: Array<{ blob: Blob; name: string; mime: string }>;
 }
 
+/** Queues one file for upload and returns its placeholder id (swapped for the real id after upload). */
+export async function queueFile(file: { blob: Blob; name: string; mime: string }, sensitive = false): Promise<string> {
+  const tempId = `tmp-${uuidv7()}`;
+  await store().pendingFiles.put({ tempId, data: await file.blob.arrayBuffer(), name: file.name, mime: file.mime, sensitive });
+  return tempId;
+}
+
 /** Saves a document and its files on the phone; the files upload when there is a connection. */
 export async function createDocument(user: LocalUser, doc: NewDocument): Promise<Item> {
   const db = store();

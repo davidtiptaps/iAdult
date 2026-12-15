@@ -103,7 +103,9 @@ export async function replaceTempId(tempId: string, realId: string): Promise<voi
   const swap = <T,>(v: T): T => JSON.parse(JSON.stringify(v).split(tempId).join(realId)) as T;
   await db.transaction('rw', db.items, db.outbox, async () => {
     for (const it of await db.items.toArray()) {
-      if (JSON.stringify(it.data).includes(tempId)) await db.items.put({ ...it, data: swap(it.data) });
+      if (JSON.stringify(it.data).includes(tempId) || JSON.stringify(it.custom).includes(tempId)) {
+        await db.items.put({ ...it, data: swap(it.data), custom: swap(it.custom) });
+      }
     }
     for (const m of await db.outbox.toArray()) {
       if (m.fields && JSON.stringify(m.fields).includes(tempId)) await db.outbox.put({ ...m, fields: swap(m.fields) });

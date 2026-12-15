@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { earliestCustomDue, validateFieldValue, withCustomDue, type CustomFieldDef, type Item } from '@iadult/shared';
 import { Link } from 'react-router-dom';
-import { updateItem, type LocalUser } from '../lib/store/writes';
+import { queueFile, updateItem, type LocalUser } from '../lib/store/writes';
 import { useFieldDefs } from '../lib/store/fieldDefs';
 import { useMe } from '../lib/auth';
 import { UnlockSheet } from './UnlockSheet';
+import { apiFetch } from '../lib/api';
 import { Card, fieldCls } from './ui';
 
 function FieldInput({ def, value, disabled, onSave, revealed, onReveal }: {
@@ -19,6 +20,32 @@ function FieldInput({ def, value, disabled, onSave, revealed, onReveal }: {
     if (!err && v !== value) onSave(v);
   };
   const label = def.label;
+  if (def.kind === 'file') {
+    const has = typeof value === 'string' && value !== '';
+    const open = async () => {
+      if (typeof value !== 'string' || value.startsWith('tmp-')) return;
+      const res = await apiFetch(`/api/files/${value}`);
+      if (res.ok) window.open(URL.createObjectURL(await res.blob()), '_blank');
+    };
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        {has && <button type="button" className="text-sm font-semibold text-accent" onClick={() => void open()}>{String(value).startsWith('tmp-') ? 'Uploading…' : 'Open file'}</button>}
+        {!has && <span className="text-sm text-ink-2">No file</span>}
+        {!disabled && (
+          <input
+            type="file"
+            aria-label={`${label} file`}
+            className="text-sm"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (f) onSave(await queueFile({ blob: f, name: f.name, mime: f.type }));
+            }}
+          />
+        )}
+        {!disabled && has && !def.required && <button type="button" className="text-sm text-danger" onClick={() => onSave(undefined)}>Remove</button>}
+      </div>
+    );
+  }
   if (def.kind === 'select') {
     return (
       <select className={fieldCls} aria-label={label} disabled={disabled} value={text} onChange={(e) => { setText(e.target.value); commit(e.target.value); }}>
@@ -74,7 +101,7 @@ export function CustomFieldsCard({ item, user, canEdit }: { item: Item; user: Lo
       {defs.length === 0 && <p className="text-sm text-ink-2">No custom fields yet.</p>}
       {defs.map((def) => (
         <label key={def.id} className="block">
-          <span className="mb-1 block text-sm text-ink-2">{def.label}</span>
+          <span className="mb-1 block text-sm text-ink-2">{def.label}{def.required ? ' *' : ''}</span>
           <FieldInput def={def} value={item.custom[def.id]} disabled={!canEdit} onSave={(v) => save(def, v)} revealed={revealed} onReveal={() => setUnlocking(true)} />
         </label>
       ))}

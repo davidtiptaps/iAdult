@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import { FIELD_DEF_TYPE } from '@iadult/shared';
+import { FIELD_DEF_TYPE, toFieldDef, validateCustomValues } from '@iadult/shared';
 import type { Db } from '../db/client.js';
 import { items } from '../db/schema.js';
 import { decryptBytes, encryptBytes } from './files.js';
@@ -45,4 +45,15 @@ export function openCustom(custom: Record<string, unknown>, key: Buffer | undefi
     }
   }
   return out ?? custom;
+}
+
+/** Checks custom values against the household's field definitions for this kind of item; returns an error message or null. */
+export function checkCustom(db: Db, householdId: string, type: string, custom: Record<string, unknown>, requireAll: boolean): string | null {
+  const rows = db
+    .select()
+    .from(items)
+    .where(and(eq(items.householdId, householdId), eq(items.type, FIELD_DEF_TYPE), isNull(items.deletedAt), isNull(items.archivedAt)))
+    .all();
+  const defs = rows.map((r) => toFieldDef(r as never)).filter((d) => d && d.entityType === type) as NonNullable<ReturnType<typeof toFieldDef>>[];
+  return validateCustomValues(defs, custom, { requireAll });
 }
