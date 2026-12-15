@@ -223,3 +223,16 @@ describe('helpers', () => {
     expect(effectiveAssignee('x', null, new Date())).toBe('x');
   });
 });
+
+describe('search respects visibility', () => {
+  it('private and sensitive items stay out of other people\'s results', async () => {
+    await mk(sam, { title: 'Boiler manual' });
+    await mk(sam, { title: 'Boiler gift', visibility: 'private' });
+    await mk(sam, { title: 'Boiler passport', sensitive: true });
+    const found = async (c: Client) => ((await c.api('/search?q=boiler')).json() as Array<{ title: string }>).map((i) => i.title).sort();
+    expect(await found(sam)).toEqual(['Boiler gift', 'Boiler manual', 'Boiler passport']);
+    expect(await found(teen)).toEqual(['Boiler manual']);
+    expect(await found(gran)).toEqual(['Boiler manual']);
+    expect(await found(owner)).toEqual(['Boiler manual', 'Boiler passport']);
+  });
+});
