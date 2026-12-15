@@ -35,6 +35,10 @@ export interface Config {
   filesKey?: Buffer;
   /** Largest upload accepted, in MB. */
   maxUploadMb: number;
+  /** Escalate an item to the Owner (or its watchers) once overdue by this many days; 0 turns it off. */
+  escalationDays: number;
+  /** Who hears about an escalation: the Owner, or the item's watchers. */
+  escalationTo: 'owner' | 'watchers';
 }
 
 /** Pre-doc-04 development data used one fixed household and user; first-run setup adopts them so items are kept. */
@@ -61,6 +65,8 @@ const envSchema = z.object({
   BACKUP_KEEP_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
   BACKUP_MIRROR_DIR: z.string().min(1).optional(),
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(500).default(50),
+  ESCALATION_DAYS: z.coerce.number().int().min(0).max(365).default(3),
+  ESCALATION_TO: z.enum(['owner', 'watchers']).default('owner'),
   TIMEZONE: z.string().min(1).optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   WEB_DIR: z.string().min(1).optional(),
@@ -200,6 +206,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     BACKUP_KEEP_DAYS: env.BACKUP_KEEP_DAYS || undefined,
     BACKUP_MIRROR_DIR: env.BACKUP_MIRROR_DIR || undefined,
     MAX_UPLOAD_MB: env.MAX_UPLOAD_MB || undefined,
+    ESCALATION_DAYS: env.ESCALATION_DAYS || undefined,
+    ESCALATION_TO: env.ESCALATION_TO || undefined,
     TIMEZONE: env.TIMEZONE || undefined,
     LOG_LEVEL: env.LOG_LEVEL || undefined,
     WEB_DIR: env.WEB_DIR || undefined,
@@ -229,6 +237,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     backupKeepDays: parsed.data.BACKUP_KEEP_DAYS,
     backupMirrorDir: parsed.data.BACKUP_MIRROR_DIR,
     maxUploadMb: parsed.data.MAX_UPLOAD_MB,
+    escalationDays: parsed.data.ESCALATION_DAYS,
+    escalationTo: parsed.data.ESCALATION_TO,
     timezone: parsed.data.TIMEZONE ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     logLevel: parsed.data.LOG_LEVEL,
     webDir: parsed.data.WEB_DIR ?? path.join(repoRoot, 'apps', 'web', 'dist'),
