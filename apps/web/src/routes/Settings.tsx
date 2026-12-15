@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { api, fetchHealth } from '../lib/api';
+import { api, fetchHealth, fetchHealthInfo } from '../lib/api';
+import { usePendingCount, useSyncState } from '../lib/store/hooks';
 import { useHousehold, useMe, usePeople, useResetSession } from '../lib/auth';
 import { createPasskey, friendlyPasskeyError, passkeysSupported } from '../lib/passkeys';
 import { AVATAR_COLORS, ROLE_LABEL, type Person, type Prefs, type Role } from '../lib/types';
@@ -51,6 +52,33 @@ function ThemePicker() {
 }
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'never');
+
+const SYNC_LABEL = { synced: 'Up to date', syncing: 'Syncing…', offline: 'Offline, changes are saved on this phone' } as const;
+
+export function SyncAndBackups() {
+  const sync = useSyncState();
+  const pending = usePendingCount();
+  const { data } = useQuery({ queryKey: ['health-info'], queryFn: fetchHealthInfo, refetchInterval: 60_000 });
+  const mb = data?.lastBackupBytes ? ` (${(data.lastBackupBytes / 1_048_576).toFixed(1)} MB)` : '';
+  return (
+    <div className="space-y-1" data-testid="sync-backups">
+      <p>Sync: {SYNC_LABEL[sync]}</p>
+      <p>{pending === 0 ? 'No changes waiting to upload.' : `${pending} change${pending === 1 ? '' : 's'} waiting to upload.`}</p>
+      <p>Last backup: {data ? (data.lastBackupAt ? `${when(data.lastBackupAt)}${mb}` : 'none yet') : 'unknown while offline'}</p>
+      {data?.warnings.map((w) => <p key={w} className="text-danger" role="alert">{w}</p>)}
+    </div>
+  );
+}
+
+export function About() {
+  const { data } = useQuery({ queryKey: ['health-info'], queryFn: fetchHealthInfo });
+  return (
+    <div className="space-y-1">
+      <p>iAdult household life admin</p>
+      <p className={muted}>Server version: {data?.version ?? 'unknown'}</p>
+    </div>
+  );
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -148,8 +176,21 @@ function Profile() {
         <p className={muted}>System follows your phone's light or dark setting.</p>
       </Section>
 
+      <Section title="Sync and backups">
+        <SyncAndBackups />
+      </Section>
+
+      <Section title="Checklist templates">
+        <p className={muted}>Start a checklist from a template in the Add sheet.</p>
+        <Link className="text-base font-semibold text-accent" to="/add">Open Add sheet</Link>
+      </Section>
+
       <Section title="App">
         <UpdateApp />
+      </Section>
+
+      <Section title="About">
+        <About />
       </Section>
 
       <Section title="Notifications">

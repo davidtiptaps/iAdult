@@ -9,6 +9,21 @@ export function apiFetch(path: string, init: RequestInit = {}): Promise<Response
   return fetch(path, { credentials: 'same-origin', ...init, headers });
 }
 
+export interface HealthInfo {
+  version: string;
+  lastBackupAt: string | null;
+  lastBackupBytes: number | null;
+  warnings: string[];
+}
+export async function fetchHealthInfo(): Promise<HealthInfo | null> {
+  try {
+    const res = await apiFetch('/api/health');
+    return res.ok ? ((await res.json()) as HealthInfo) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchHealth(): Promise<boolean> {
   try {
     const res = await apiFetch('/api/health');
