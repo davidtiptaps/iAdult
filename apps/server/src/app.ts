@@ -7,8 +7,15 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { loadConfig, type Config } from './config.js';
 import { createDb } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
-import { ensureOwner } from './db/seed.js';
+import { AuthService } from './auth/service.js';
+import { authRoutes } from './routes/auth.js';
+import { deviceRoutes } from './routes/devices.js';
 import { healthRoutes } from './routes/health.js';
+import { inviteRoutes } from './routes/invites.js';
+import { peopleRoutes } from './routes/people.js';
+import { runHousekeeping } from './services/housekeeping.js';
+import type { PushSender } from './services/notifications.js';
+import { createWebPushSender } from './services/webpush.js';
 import { itemRoutes } from './routes/items.js';
 import { startScheduler, type SchedulerState } from './scheduler.js';
 import { API_VERSION, readVersion } from './version.js';
@@ -22,6 +29,10 @@ export interface BuildAppOptions {
   logStream?: Writable;
   /** Start the nightly backup timer (the real server does; tests do not). */
   scheduler?: boolean;
+  /** Delivers push messages. Defaults to real Web Push when VAPID keys exist; tests pass a fake. */
+  push?: PushSender;
+  /** Receives the AuthService so tests and the CLI can reach the same instance. */
+  onReady?: (svc: AuthService) => void;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'registerSW.js', 'manifest.webmanifest']);
@@ -32,11 +43,12 @@ export function buildApp({
   clock = systemClock,
   logStream,
   scheduler = false,
+  push,
+  onReady,
 }: BuildAppOptions): FastifyInstance {
   const config: Config = { ...loadConfig(), ...overrides, dbPath };
   const { db, sqlite } = createDb(dbPath, config.appEnv);
   runMigrations(db);
-  ensureOwner(db, config);
 
   // Never log request bodies: the default serializers only log method, url and host.
   const app = Fastify({
@@ -116,12 +128,28 @@ export function buildApp({
       job.stop();
     });
   }
+  const svc = new AuthService(db, config, clock, push ?? (config.vapid ? createWebPushSender(config.vapid) : undefined));
+  app.decorateRequest('auth', null);
+  if (scheduler) {
+    const timer = setInterval(() => {
+      void runHousekeeping(svc).catch((err: unknown) => app.log.error({ err }, 'Housekeeping failed'));
+    }, 10 * 60_000);
+    timer.unref();
+    app.addHook('onClose', () => {
+      clearInterval(timer);
+    });
+  }
+  onReady?.(svc);
   const health = { sqlite, version: readVersion(), appEnv: config.appEnv, state };
   healthRoutes(app, health);
   void app.register(
     (api, _opts, done) => {
       healthRoutes(api, health);
-      itemRoutes(api, db, config, clock);
+      authRoutes(api, svc);
+      peopleRoutes(api, svc);
+      inviteRoutes(api, svc);
+      deviceRoutes(api, svc);
+      itemRoutes(api, svc, config, clock);
       done();
     },
     { prefix: '/api' },

@@ -63,9 +63,19 @@ export async function startStack(): Promise<void> {
     const proc = spawn(process.execPath, ['apps/server/dist/server.js'], {
       cwd: repoRoot,
       env: { ...process.env, APP_ENV: 'test', PORT: String(SERVER_PORT), DATA_DIR },
-      stdio: 'inherit',
+      stdio: ['ignore', 'pipe', 'inherit'],
     });
     serverProc = proc;
+    // The server prints the one-time setup link when nobody has set up the household yet.
+    let out = '';
+    proc.stdout?.on('data', (chunk: Buffer) => {
+      process.stdout.write(chunk);
+      out += chunk.toString();
+      const m = /(http:\/\/localhost:\d+\/setup\?token=\S+)/.exec(out);
+      if (m && !process.env.E2E_SETUP_URL) {
+        process.env.E2E_SETUP_URL = m[1]!.replace(/^http:\/\/localhost:\d+/, BASE_URL);
+      }
+    });
     const exited = new Promise<never>((_, reject) => {
       proc.once('exit', (code) => reject(new Error(`e2e server exited early (code ${code})`)));
     });
@@ -81,7 +91,6 @@ export async function startStack(): Promise<void> {
           '/api': {
             target: `http://127.0.0.1:${SERVER_PORT}`,
             changeOrigin: true,
-            rewrite: (p) => p.replace(/^\/api/, ''),
           },
         },
       },

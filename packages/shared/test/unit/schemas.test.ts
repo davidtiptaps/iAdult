@@ -22,6 +22,14 @@ const validItem = {
   pinned: false,
   data: { plate: 'ABC123' },
   custom: { colour: 'blue' },
+  ownerId: id,
+  visibility: 'household',
+  sensitive: false,
+  assigneeId: null,
+  watcherIds: [],
+  rotation: null,
+  sharedWith: [],
+  editedBy: null,
 };
 
 const validField = {
@@ -54,6 +62,16 @@ describe('Item', () => {
     expect(parsed.pinned).toBe(false);
     expect(parsed.data).toEqual({});
     expect(parsed.custom).toEqual({});
+    expect(parsed.visibility).toBe('household');
+    expect(parsed.sensitive).toBe(false);
+    expect(parsed.watcherIds).toEqual([]);
+  });
+
+  it('accepts private and shared visibility, rejects unknown ones and one-person rotations', () => {
+    expect(Item.safeParse({ ...validItem, visibility: 'private' }).success).toBe(true);
+    expect(Item.safeParse({ ...validItem, visibility: 'shared', sharedWith: [{ userId: id, level: 'edit' }] }).success).toBe(true);
+    expect(Item.safeParse({ ...validItem, visibility: 'public' }).success).toBe(false);
+    expect(Item.safeParse({ ...validItem, rotation: { userIds: [id] } }).success).toBe(false);
   });
 });
 

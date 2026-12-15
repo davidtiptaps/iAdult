@@ -1,24 +1,349 @@
-import { useQuery } from '@tanstack/react-query';
-import { fetchHealth } from '../lib/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { api, fetchHealth } from '../lib/api';
+import { useHousehold, useMe, usePeople, useResetSession } from '../lib/auth';
+import { createPasskey, friendlyPasskeyError, passkeysSupported } from '../lib/passkeys';
+import { AVATAR_COLORS, ROLE_LABEL, type Person, type Prefs, type Role } from '../lib/types';
+import { Avatar, btnDanger, btnPrimary, btnSecondary, card, inputCls, muted } from '../components/Avatar';
+import { ColorPicker } from './Setup';
+
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'never');
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className={`${card} mt-5 space-y-4`}>
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function ErrorLine({ error }: { error: unknown }) {
+  return error ? <p role="alert" className="text-red-700 dark:text-red-300">{(error as Error).message}</p> : null;
+}
+
+/** Turns on push for this device. Needs the installed Home Screen app and the server's key. */
+async function enablePush(): Promise<string> {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return 'Push is not available in this browser. On iPhone, add iAdult to the Home Screen first.';
+  const { publicKey } = await api<{ publicKey: string | null }>('GET', '/me/push-key');
+  if (!publicKey) return 'The server has no push key yet.';
+  if ((await Notification.requestPermission()) !== 'granted') return 'Notifications were not allowed.';
+  const reg = await navigator.serviceWorker.ready;
+  const raw = atob(publicKey.replace(/-/g, '+').replace(/_/g, '/'));
+  const key = Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await api('PUT', '/me/push', { subscription: sub.toJSON() });
+  return 'Notifications are on for this device.';
+}
+
+function Profile() {
+  const me = useMe().data!;
+  const qc = useQueryClient();
+  const reset = useResetSession();
+  const [name, setName] = useState(me.user.name);
+  const [color, setColor] = useState(me.user.color);
+  const [lock, setLock] = useState(String(me.user.appLockMinutes));
+  const [msg, setMsg] = useState('');
+  const [pin, setPin] = useState('');
+  const [curPin, setCurPin] = useState('');
+  const prefs = useQuery({ queryKey: ['prefs'], queryFn: () => api<Prefs>('GET', '/me/prefs') });
+  const devices = useQuery({
+    queryKey: ['my-devices'],
+    queryFn: () => api<Array<{ id: string; label: string; lastSeenAt: string; thisDevice: boolean }>>('GET', '/me/devices'),
+  });
+  const saveProfile = useMutation({
+    mutationFn: () => api('PATCH', '/me', { name, color, initials: name.trim().slice(0, 2).toUpperCase(), appLockMinutes: Number(lock) }),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+  const savePrefs = useMutation({
+    mutationFn: (p: Partial<Prefs>) => api('PATCH', '/me/prefs', p),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['prefs'] }),
+  });
+  const signOutDevice = useMutation({
+    mutationFn: (id: string) => api('DELETE', `/me/devices/${id}`),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+  const setPinM = useMutation({
+    mutationFn: () => api('POST', '/me/pin', { pin, currentPin: curPin || undefined }),
+    onSuccess: () => { setMsg('PIN saved.'); setPin(''); setCurPin(''); },
+  });
+  const addPasskey = useMutation({
+    mutationFn: async () => {
+      const s = await api<{ flowId: string; options: unknown }>('POST', '/auth/passkey/register/options', {});
+      const response = await createPasskey(s.options);
+      await api('POST', '/auth/passkey/register/verify', { flowId: s.flowId, response });
+    },
+    onSuccess: () => setMsg('Passkey added on this device.'),
+    onError: (e) => setMsg(friendlyPasskeyError(e)),
+  });
+  const p = prefs.data;
+  return (
+    <>
+      <Section title="My profile">
+        <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); saveProfile.mutate(); }}>
+          <label className="block">
+            <span className="mb-1 block font-medium">Name</span>
+            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <div>
+            <span className="mb-2 block font-medium">Avatar color</span>
+            <ColorPicker value={color || AVATAR_COLORS[0]!} onChange={setColor} />
+          </div>
+          <label className="block">
+            <span className="mb-1 block font-medium">Lock the app after (minutes idle)</span>
+            <select className={inputCls} value={lock} onChange={(e) => setLock(e.target.value)}>
+              {[1, 5, 15, 30, 60].map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </label>
+          <button className={btnPrimary} type="submit" disabled={saveProfile.isPending}>Save profile</button>
+          <ErrorLine error={saveProfile.error} />
+        </form>
+      </Section>
+
+      <Section title="Notifications">
+        {p && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="mb-1 block text-sm">Quiet hours from</span>
+                <input className={inputCls} type="time" value={p.quietHoursStart} onChange={(e) => savePrefs.mutate({ quietHoursStart: e.target.value })} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm">until</span>
+                <input className={inputCls} type="time" value={p.quietHoursEnd} onChange={(e) => savePrefs.mutate({ quietHoursEnd: e.target.value })} />
+              </label>
+            </div>
+            <label className="block">
+              <span className="mb-1 block text-sm">Daily digest time</span>
+              <input className={inputCls} type="time" value={p.digestTime} onChange={(e) => savePrefs.mutate({ digestTime: e.target.value })} />
+            </label>
+            <fieldset>
+              <legend className="mb-1 font-medium">Notify me about</legend>
+              {[['assigned', 'Things assigned to me'], ['overdue', 'Overdue items'], ['security', 'New sign-ins'], ['digest', 'Daily digest']].map(([k, label]) => (
+                <label key={k} className="flex min-h-[44px] items-center gap-3">
+                  <input type="checkbox" className="h-5 w-5" checked={p.categories[k!] !== false} onChange={(e) => savePrefs.mutate({ categories: { [k!]: e.target.checked } })} />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          </>
+        )}
+        <button className={btnSecondary} onClick={() => void enablePush().then(setMsg).catch((e: Error) => setMsg(e.message))}>
+          Turn on notifications on this device
+        </button>
+      </Section>
+
+      <Section title="Sign-in and app lock">
+        <p className={muted}>{me.user.hasPin ? 'You have a PIN.' : 'You have no PIN yet.'}</p>
+        <div className="grid gap-3">
+          {me.user.hasPin && <input className={inputCls} type="password" inputMode="numeric" aria-label="Current PIN" placeholder="Current PIN" value={curPin} onChange={(e) => setCurPin(e.target.value)} />}
+          <input className={inputCls} type="password" inputMode="numeric" aria-label="New PIN" placeholder="New PIN (6 to 8 digits)" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))} />
+          <button className={btnSecondary} disabled={pin.length < 6 || setPinM.isPending} onClick={() => setPinM.mutate()}>Save PIN</button>
+          <ErrorLine error={setPinM.error} />
+        </div>
+        <button className={btnSecondary} disabled={!passkeysSupported() || addPasskey.isPending} onClick={() => addPasskey.mutate()}>
+          Add a passkey on this device
+        </button>
+        {msg && <p role="status">{msg}</p>}
+      </Section>
+
+      <Section title="My devices">
+        <ul className="space-y-2">
+          {devices.data?.map((d) => (
+            <li key={d.id} className="flex items-center justify-between gap-3">
+              <span>
+                {d.label} {d.thisDevice && <strong>(This device)</strong>}
+                <span className={`block text-sm ${muted}`}>Last seen {when(d.lastSeenAt)}</span>
+              </span>
+              <button className={btnSecondary} onClick={() => signOutDevice.mutate(d.id, { onSuccess: () => { if (d.thisDevice) void reset(); } })}>Sign out</button>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <button
+        className={`${btnSecondary} mt-5`}
+        onClick={() => void api('POST', '/auth/logout', {}).then(() => reset())}
+      >
+        Sign out of this device
+      </button>
+    </>
+  );
+}
+
+function Members() {
+  const me = useMe().data!;
+  const people = usePeople();
+  const hh = useHousehold().data;
+  const qc = useQueryClient();
+  const isOwner = me.user.role === 'owner';
+  const [inviting, setInviting] = useState(false);
+  const [iname, setIname] = useState('');
+  const [irole, setIrole] = useState<Exclude<Role, 'owner'>>('adult');
+  const [created, setCreated] = useState<{ url: string; qrSvg: string } | null>(null);
+  const [edit, setEdit] = useState<Person | null>(null);
+  const invites = useQuery({
+    queryKey: ['invites'],
+    enabled: isOwner,
+    queryFn: () => api<Array<{ id: string; name: string; role: string; status: string }>>('GET', '/invites'),
+  });
+  const create = useMutation({
+    mutationFn: () => api<{ url: string; qrSvg: string }>('POST', '/invites', { name: iname, role: irole }),
+    onSuccess: (r) => { setCreated(r); void qc.invalidateQueries({ queryKey: ['invites'] }); },
+  });
+  const revoke = useMutation({
+    mutationFn: (id: string) => api('DELETE', `/invites/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['invites'] }),
+  });
+  const patchUser = useMutation({
+    mutationFn: (v: { id: string; body: Record<string, unknown> }) => api('PATCH', `/users/${v.id}`, v.body),
+    onSuccess: () => { setEdit(null); void qc.invalidateQueries(); },
+  });
+  const patchHh = useMutation({
+    mutationFn: (b: Record<string, unknown>) => api('PATCH', '/household', b),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+  return (
+    <>
+      <Section title="Household">
+        {hh && (
+          <div className="space-y-3">
+            <label className="block">
+              <span className="mb-1 block text-sm">Household name</span>
+              <input className={inputCls} disabled={!isOwner} defaultValue={hh.name} onBlur={(e) => e.target.value !== hh.name && patchHh.mutate({ name: e.target.value })} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-sm">Timezone</span>
+              <input className={inputCls} disabled={!isOwner} defaultValue={hh.timezone ?? ''} onBlur={(e) => patchHh.mutate({ timezone: e.target.value || null })} />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="mb-1 block text-sm">Distance</span>
+                <select className={inputCls} disabled={!isOwner} value={hh.units} onChange={(e) => patchHh.mutate({ units: e.target.value })}>
+                  <option value="miles">Miles</option>
+                  <option value="km">Kilometres</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm">Currency</span>
+                <input className={inputCls} disabled={!isOwner} defaultValue={hh.currency} maxLength={3} onBlur={(e) => /^[A-Za-z]{3}$/.test(e.target.value) && patchHh.mutate({ currency: e.target.value.toUpperCase() })} />
+              </label>
+            </div>
+            <ErrorLine error={patchHh.error} />
+          </div>
+        )}
+      </Section>
+
+      <Section title="People">
+        <ul className="space-y-3">
+          {people.data?.map((p) => (
+            <li key={p.id} className="flex items-center gap-3">
+              <Avatar person={p} size={40} />
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{p.name}{p.status === 'deactivated' && ' (deactivated)'}</p>
+                <p className={`text-sm ${muted}`}>
+                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-slate-900 dark:bg-slate-700 dark:text-slate-100">{ROLE_LABEL[p.role]}</span>{' '}
+                  last seen {when(p.lastSeenAt)}
+                </p>
+              </div>
+              {isOwner && p.id !== me.user.id && <button className={btnSecondary} onClick={() => setEdit(p)}>Manage</button>}
+            </li>
+          ))}
+        </ul>
+        {isOwner && <button className={btnPrimary} onClick={() => { setInviting(true); setCreated(null); }}>Add person</button>}
+        {isOwner && !!invites.data?.length && (
+          <div>
+            <h3 className="mb-1 font-medium">Invites</h3>
+            <ul className="space-y-2">
+              {invites.data.map((i) => (
+                <li key={i.id} className="flex items-center justify-between gap-3">
+                  <span>{i.name} ({i.role}) <span className="rounded-full bg-amber-100 px-2 text-amber-900">{i.status === 'pending' ? 'Pending' : i.status}</span></span>
+                  {i.status === 'pending' && <button className={btnSecondary} onClick={() => revoke.mutate(i.id)}>Revoke</button>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </Section>
+
+      {inviting && (
+        <div role="dialog" aria-modal="true" aria-label="Invite person" className="fixed inset-0 z-20 flex items-end bg-black/40">
+          <div className="mx-auto max-h-[90dvh] w-full max-w-xl space-y-4 overflow-auto rounded-t-2xl bg-white p-5 dark:bg-slate-900">
+            <h2 className="text-lg font-semibold">Invite person</h2>
+            {!created ? (
+              <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); create.mutate(); }}>
+                <label className="block">
+                  <span className="mb-1 block font-medium">Their name</span>
+                  <input className={inputCls} value={iname} onChange={(e) => setIname(e.target.value)} />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block font-medium">Role</span>
+                  <select className={inputCls} value={irole} onChange={(e) => setIrole(e.target.value as typeof irole)}>
+                    <option value="adult">Adult: full partner, no people or server management</option>
+                    <option value="member">Member: sees what is shared, handles their own tasks</option>
+                    <option value="viewer">Viewer: read-only</option>
+                  </select>
+                </label>
+                <ErrorLine error={create.error} />
+                <div className="flex gap-3">
+                  <button className={btnPrimary} disabled={!iname.trim() || create.isPending} type="submit">Create invite</button>
+                  <button type="button" className={btnSecondary} onClick={() => setInviting(false)}>Cancel</button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-3">
+                <p>Send {iname} this link. It works once and expires in 72 hours. They also need Tailscale access first.</p>
+                <p className={`${card} select-all break-all text-sm`} data-testid="invite-url">{created.url}</p>
+                <div className="mx-auto h-48 w-48 bg-white p-2" aria-label="QR code for the invite" dangerouslySetInnerHTML={{ __html: created.qrSvg }} />
+                <button className={btnPrimary} onClick={() => setInviting(false)}>Done</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {edit && (
+        <div role="dialog" aria-modal="true" aria-label={`Manage ${edit.name}`} className="fixed inset-0 z-20 flex items-end bg-black/40">
+          <div className="mx-auto w-full max-w-xl space-y-4 rounded-t-2xl bg-white p-5 dark:bg-slate-900">
+            <h2 className="text-lg font-semibold">Manage {edit.name}</h2>
+            <label className="block">
+              <span className="mb-1 block font-medium">Role</span>
+              <select className={inputCls} value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value as Role })}>
+                {(['owner', 'adult', 'member', 'viewer'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+              </select>
+            </label>
+            <label className="flex min-h-[44px] items-center gap-3">
+              <input type="checkbox" className="h-5 w-5" checked={!!edit.canSeeSensitive} onChange={(e) => setEdit({ ...edit, canSeeSensitive: e.target.checked })} />
+              Can see sensitive documents
+            </label>
+            <ErrorLine error={patchUser.error} />
+            <div className="flex flex-wrap gap-3">
+              <button className={btnPrimary} onClick={() => patchUser.mutate({ id: edit.id, body: { role: edit.role, canSeeSensitive: !!edit.canSeeSensitive } })}>Save</button>
+              {edit.status === 'active' ? (
+                <button className={btnDanger} onClick={() => patchUser.mutate({ id: edit.id, body: { status: 'deactivated' } })}>Deactivate</button>
+              ) : (
+                <button className={btnSecondary} onClick={() => patchUser.mutate({ id: edit.id, body: { status: 'active' } })}>Reactivate</button>
+              )}
+              <button className={btnSecondary} onClick={() => setEdit(null)}>Close</button>
+            </div>
+            <p className={`text-sm ${muted}`}>Deactivating signs them out everywhere. Their items stay.</p>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
 
 export function Settings() {
-  const { data, isPending } = useQuery({
-    queryKey: ['health'],
-    queryFn: fetchHealth,
-    refetchInterval: 30_000,
-  });
-
+  const me = useMe().data;
+  const { data, isPending } = useQuery({ queryKey: ['health'], queryFn: fetchHealth, refetchInterval: 30_000 });
   const status = isPending ? 'Server: checking…' : data ? 'Server: OK' : 'Server: offline';
-
   return (
     <section>
       <h1 className="text-2xl font-semibold">Settings</h1>
-      <p className="mt-2 text-slate-600 dark:text-slate-400">
-        Household, reminders, and server options will live here.
-      </p>
-      <p className="mt-4 text-base" role="status">
-        {status}
-      </p>
+      <p className="mt-4 text-base" role="status">{status}</p>
+      {me && <Members />}
+      {me && <Profile />}
     </section>
   );
 }

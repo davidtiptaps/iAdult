@@ -4,6 +4,8 @@ import { buildApp } from './app.js';
 import { bootstrapDataDir } from './bootstrap.js';
 import { dataPaths, loadConfig } from './config.js';
 import { preMigrationBackup } from './backup.js';
+import type { AuthService } from './auth/service.js';
+import { ensureSetupLink } from './services/accounts.js';
 import { loadDotenvFile } from './dotenv.js';
 import { createLogStream } from './logging.js';
 
@@ -25,10 +27,14 @@ const secrets = bootstrapDataDir(config);
 const preCopy = preMigrationBackup(config);
 if (preCopy) console.log(`Database copied before migrating: ${preCopy}`);
 const logStream = createLogStream(dataPaths(config.dataDir).logs, true);
+let svc: AuthService | undefined;
 const app = buildApp({
+  onReady: (s) => {
+    svc = s;
+  },
   scheduler: true,
   dbPath: config.dbPath,
-  config: { ...config, sessionSecret: secrets.sessionSecret },
+  config: { ...config, sessionSecret: secrets.sessionSecret, vapid: secrets.vapid },
   logStream,
 });
 if (secrets.created.length) app.log.info(`Created on first run: ${secrets.created.join(', ')}`);
@@ -45,6 +51,13 @@ process.on('SIGTERM', () => stop('SIGTERM'));
 
 try {
   await app.listen({ host: config.host, port: config.port });
+  const link = svc ? ensureSetupLink(svc.db, config, svc.clock) : null;
+  if (link) {
+    console.log('');
+    console.log('  No one has set up this household yet. Open this link (valid 24 hours, works once):');
+    console.log(`  ${link.url}`);
+    console.log('');
+  }
 } catch (err) {
   app.log.error(err);
   process.exit(1);
