@@ -32,7 +32,7 @@ export function Add() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!user || !title.trim()) return;
-    await createItem(user, { type, title: title.trim(), status: 'open', data: due ? { dueDate: due, ...(repeat ? { repeat } : {}) } : {}, ...vis, ...assign });
+    await createItem(user, { type, title: title.trim(), status: 'open', data: due ? { dueDate: due, ...(repeat ? { repeat: { unit: repeat.unit, n: repeat.n } } : {}) } : {}, ...vis, ...assign });
     void syncNow();
     nav('/items');
   };
