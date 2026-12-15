@@ -8,6 +8,7 @@ import { deleteItem, updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
 import { RepeatPicker } from '../components/Pickers';
 import { DocumentSection } from './DocumentSection';
+import { VehicleDetail } from './VehicleDetail';
 import { Card, EmptyState, fieldCls, Header, Page, PrimaryButton, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
 
 const VIS: Record<string, string> = { household: 'Everyone in the household', private: 'Only me', shared: 'People I chose' };
@@ -36,6 +37,7 @@ export function ItemDetail() {
     );
   }
   const canEdit = me?.user.role === 'owner' || me?.user.role === 'adult' || (me?.user.role === 'member' && item.ownerId === me.user.id);
+  if (item.type === 'vehicle') return <VehicleDetail item={item} user={user} canEdit={canEdit} />;
   const due = typeof item.data.dueDate === 'string' ? item.data.dueDate : '';
   return (
     <Page>

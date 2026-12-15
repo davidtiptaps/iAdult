@@ -5,10 +5,19 @@ import { createItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
 import { syncNow } from '../lib/store/sync';
 import { EmptyState, fieldCls, Header, Page, PrimaryButton, SecondaryButton } from '../components/ui';
-import type { Repeat } from '@iadult/shared';
+import { logOdometer, type Item, type Repeat } from '@iadult/shared';
+import { localToday } from './Today';
 import { AssigneePicker, RepeatPicker, VisibilitySheet, type AssignValue, type VisibilityValue } from '../components/Pickers';
 
+function vehicleData(v: { year: string; plate: string; odometer: string }) {
+  const today = localToday();
+  let d: Record<string, unknown> = { ...(v.year.trim() ? { year: v.year.trim() } : {}), ...(v.plate.trim() ? { plate: v.plate.trim() } : {}) };
+  if (v.odometer.trim() !== '' && Number.isFinite(+v.odometer)) d = logOdometer(d, +v.odometer, today, today);
+  return d;
+}
+
 export function Add() {
+  const [veh, setVeh] = useState({ year: '', plate: '', odometer: '' });
   const me = useMe().data;
   const people = usePeople().data ?? [];
   const user = useLocalUser();
@@ -32,7 +41,7 @@ export function Add() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!user || !title.trim()) return;
-    await createItem(user, { type, title: title.trim(), status: 'open', data: due ? { dueDate: due, ...(repeat ? { repeat: { unit: repeat.unit, n: repeat.n } } : {}) } : {}, ...vis, ...assign });
+    await createItem(user, { type, title: title.trim(), status: 'open', data: type === 'vehicle' ? (vehicleData(veh) as Item['data']) : due ? { dueDate: due, ...(repeat ? { repeat: { unit: repeat.unit, n: repeat.n } } : {}) } : {}, ...vis, ...assign });
     void syncNow();
     nav('/items');
   };
@@ -50,13 +59,24 @@ export function Add() {
             <option value="reminder">Reminder</option>
             <option value="chore">Chore</option>
             <option value="task">Task</option>
+            <option value="vehicle">Vehicle</option>
           </select>
         </label>
-        <label className="block">
-          <span className="mb-1 block font-medium">Due date</span>
-          <input className={fieldCls} type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-        </label>
-        {due && <RepeatPicker value={repeat} onChange={setRepeat} />}
+        {type === 'vehicle' ? (
+          <div className="grid grid-cols-3 gap-2">
+            <input className={fieldCls} aria-label="Year" inputMode="numeric" placeholder="Year" value={veh.year} onChange={(e) => setVeh({ ...veh, year: e.target.value })} />
+            <input className={fieldCls} aria-label="Plate" placeholder="Plate" value={veh.plate} onChange={(e) => setVeh({ ...veh, plate: e.target.value })} />
+            <input className={fieldCls} aria-label="Odometer" inputMode="numeric" placeholder="Miles" value={veh.odometer} onChange={(e) => setVeh({ ...veh, odometer: e.target.value })} />
+          </div>
+        ) : (
+          <>
+            <label className="block">
+              <span className="mb-1 block font-medium">Due date</span>
+              <input className={fieldCls} type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+            </label>
+            {due && <RepeatPicker value={repeat} onChange={setRepeat} />}
+          </>
+        )}
         <SecondaryButton onClick={() => setSheet(true)}>Who can see: {visLabel}</SecondaryButton>
         <AssigneePicker value={assign} people={people} onChange={setAssign} />
         <PrimaryButton type="submit" disabled={!title.trim()}>Save</PrimaryButton>
