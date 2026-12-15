@@ -4,6 +4,7 @@ import {
   rulesOf, ruleDue, withDerived, type Item, type MaintenanceRule,
 } from '@iadult/shared';
 import { updateItem, type LocalUser } from '../lib/store/writes';
+import { CustomFieldsCard } from '../components/CustomFieldsCard';
 import { localToday } from './Today';
 import { Card, fieldCls, Header, HeroCard, Page, PrimaryButton, ProgressBar, SecondaryButton, Sheet } from '../components/ui';
 
@@ -114,6 +115,8 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
           ))}
         </Card>
       )}
+
+      <CustomFieldsCard item={item} user={user} canEdit={canEdit} />
 
       <Sheet open={adding} title="Add maintenance" onClose={() => setAdding(false)}>
         <div className="space-y-2">

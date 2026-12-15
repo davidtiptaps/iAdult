@@ -10,3 +10,4 @@ export * from './reminders.js';
 export * from './documents.js';
 export * from './vehicles.js';
 export * from './chores.js';
+export * from './customFields.js';
