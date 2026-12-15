@@ -22,12 +22,12 @@ export async function signInAsOwner(page: Page): Promise<void> {
     await expect(page.getByTestId('recovery-code')).toBeVisible();
     await page.getByLabel('I have saved my recovery code').check();
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Hi / })).toBeVisible();
     return;
   }
   await page.goto('/');
   await page.getByRole('button', { name: new RegExp(OWNER_NAME.split(' ')[0]!) }).click();
   await page.getByLabel('PIN').fill(PIN);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Hi / })).toBeVisible();
 }

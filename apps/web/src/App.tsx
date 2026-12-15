@@ -1,8 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { Settings as SettingsIcon } from 'lucide-react';
-import { BottomBar, IconButton, SyncIndicator } from './components/ui';
+import { BottomBar } from './components/ui';
 import { StoreProvider } from './components/StoreProvider';
-import { useSyncState } from './lib/store/hooks';
 import { Docs } from './routes/Docs';
 import { ItemDetail } from './routes/ItemDetail';
 import { AppLock } from './components/AppLock';
@@ -17,20 +15,9 @@ import { Join } from './routes/Join';
 import { SignIn } from './routes/SignIn';
 import { Gallery } from './routes/Gallery';
 
-const TopBar = () => {
-  const sync = useSyncState();
-  return (
-    <div className="mx-auto flex max-w-xl items-center justify-between px-page pt-3">
-      <SyncIndicator state={sync} />
-      <IconButton icon={SettingsIcon} label="Settings" to="/settings" />
-    </div>
-  );
-};
-
 const Shell = ({ children, tabs }: { children: React.ReactNode; tabs: boolean }) => (
   <div className="min-h-dvh bg-page pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] text-ink">
-    {tabs && <TopBar />}
-    <main className="mx-auto max-w-xl px-4 py-6">{children}</main>
+    <main className={tabs ? 'mx-auto max-w-xl' : 'mx-auto max-w-xl px-4 py-6'}>{children}</main>
     {tabs && <BottomBar />}
   </div>
 );
@@ -79,7 +66,7 @@ export function App() {
           <Route path="/add" element={<Add />} />
           <Route path="/search" element={<Search />} />
           <Route path="/docs" element={<Docs />} />
-          <Route path="/settings" element={<Settings />} />
+          <Route path="/settings" element={<div className="px-4 py-6"><Settings /></div>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </StoreProvider>

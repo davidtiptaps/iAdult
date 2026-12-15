@@ -7,7 +7,7 @@ import {
 const TODAY = '2026-12-10'; // a Thursday
 
 let n = 0;
-const item = (over: Partial<Item> & { data?: Record<string, unknown> }): Item =>
+const item = (over: Partial<Item>): Item =>
   ({
     id: `i${++n}`, householdId: 'h', userId: 'u', ownerId: 'u', type: 'reminder', title: 'T', notes: null, tags: [],
     status: 'open', createdAt: '', updatedAt: '', deletedAt: null, archivedAt: null, version: 1, deviceId: 'd',
@@ -51,7 +51,7 @@ describe('completing and snoozing', () => {
     expect(r.data.snoozedUntil).toBeUndefined();
   });
   it('snooze moves the effective date, not the due date', () => {
-    const it = item({ data: snoozeReminder({ dueDate: '2026-12-10' }, TODAY, 7) });
+    const it = item({ data: snoozeReminder({ dueDate: '2026-12-10' }, TODAY, 7) as Item['data'] });
     expect(reminderRule(it)).toMatchObject({ dueDate: '2026-12-10', effectiveDue: '2026-12-17' });
   });
 });
