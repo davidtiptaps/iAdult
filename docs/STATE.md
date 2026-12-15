@@ -1,7 +1,7 @@
 # iAdult - State
 
-**Current:** document 05 – v0.1 slice built and checked on branch `feat/doc-05-layout-backend` (not merged yet). Waiting for the iPhone acceptance run (docs/ACCEPTANCE-V0.1.md), then David chooses the next feature and mockups.
-**Branch:** feat/doc-05-layout-backend (docs 03 and 04 merged into main). GitHub = backup only.
+**Current:** doc 05 is merged into main and confirmed on David's iPhone (v0.1 acceptance passed 2026-12-15). Features since built: daily digest, vehicles, chores, custom fields, Add sheet, Search, Settings extras, update button. David is polishing before more builds; new work is driven from the project chat, one thread per task.
+**Branch:** main (all feature branches merged). GitHub = backup only.
 **Last updated:** 2026-12-15
 
 ## Done
@@ -40,9 +40,9 @@
 - Search (doc 05 4.7): packages/shared/src/search.ts (`searchAll`: accent/case-insensitive word-prefix match over title, tags, notes, type and data text; title ranks first; skips deleted and field definitions); apps/web Search.tsx at /search (local, offline, type chips, recent searches in localStorage with Clear, extra client-side visibility check); server `GET /search?q=&type=` runs the same function over only rows the caller may see (test in visibility.test.ts). Not built: FlexSearch/FTS5 (in-house matcher, no new dependency), document-file text search, highlighting.
 
 ## Next 5 tasks
-1. iPhone acceptance run for v0.1 (docs/ACCEPTANCE-V0.1.md: needs `tailscale serve`), then merge doc 05 to main on David's OK.
-2. David picks the next doc 05 feature (vehicles, chores, custom fields, Add sheet, Search, Settings) and approves its mockup.
-3. Later: run `tailscale serve --bg 8787` and the phone check when David is ready; test Docker files on a machine with Docker.
+1. David tries everything on the phone and lists what to adjust; fix those first, one thread each.
+2. Doc 05 gaps still open: export/import; Search, Add sheet and Settings extras had no mockups, so check them against David's taste.
+3. Later: next document in the pack when David provides it; test Docker files on a machine with Docker.
 4. Backlog items S1-S7.
 
 ## Open questions
