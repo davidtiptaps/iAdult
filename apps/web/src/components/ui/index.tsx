@@ -504,17 +504,21 @@ export function PrimaryButton({
   onClick,
   type = 'button',
   disabled,
+  keepFocus,
 }: {
   children: ReactNode;
   onClick?: () => void;
   type?: 'button' | 'submit';
   disabled?: boolean;
+  /** Stops the tap blurring the focused input first (on iOS the keyboard closing shifts the layout and the tap is lost). */
+  keepFocus?: boolean;
 }) {
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
+      onPointerDown={keepFocus ? (e) => e.preventDefault() : undefined}
       className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-6 text-base font-semibold text-on-accent disabled:opacity-50"
     >
       {children}

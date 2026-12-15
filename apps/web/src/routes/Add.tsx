@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, FileText, Home, Car, Receipt, StickyNote, ListChecks } from 'lucide-react';
+import { Bell, FileText, Home, Car, Receipt, StickyNote, ListChecks, CarFront } from 'lucide-react';
 import { useMe, usePeople } from '../lib/auth';
-import { createDocument, createItem, updateItem } from '../lib/store/writes';
+import { createDocument, createItem, updateItem, type LocalUser } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
 import { useItems } from '../lib/store/hooks';
 import { syncNow } from '../lib/store/sync';
@@ -13,9 +13,10 @@ import {
 } from '@iadult/shared';
 import { localToday } from './Today';
 import { prepareUpload } from '../lib/imaging';
+import { VehicleForm } from '../components/VehicleForm';
 import { AssigneePicker, RepeatPicker, VisibilitySheet, type AssignValue, type VisibilityValue } from '../components/Pickers';
 
-const ICONS = { reminder: Bell, document: FileText, chore: Home, vehiclelog: Car, bill: Receipt, note: StickyNote, template: ListChecks } as const;
+const ICONS = { reminder: Bell, document: FileText, chore: Home, vehicle: CarFront, vehiclelog: Car, bill: Receipt, note: StickyNote, template: ListChecks } as const;
 const OPTIONS = (Object.keys(ICONS) as QuickType[]).map((value) => ({ value, label: QUICK_LABELS[value], icon: ICONS[value] }));
 
 export function Add() {
@@ -38,9 +39,10 @@ export function Add() {
   const [vehicleId, setVehicleId] = useState('');
   const [odo, setOdo] = useState('');
   const [service, setService] = useState('');
-  const [newVeh, setNewVeh] = useState('');
   const suggestion = useMemo(() => (kind ? suggestDefaults(kind, { title, today }) : null), [kind, title, today]);
   const close = () => nav(-1);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const cam = useRef<HTMLInputElement>(null);
   const takePhoto = async (files: FileList | null) => {
     const f = files?.[0];
@@ -78,13 +80,26 @@ export function Add() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!user || !kind) return;
+    if (saving) return;
+    if (!user) {
+      setError('Still signing in. Wait a moment and tap Save again.');
+      return;
+    }
+    if (!kind) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await doSave(user, kind);
+    } catch (err) {
+      setError(`Could not save: ${err instanceof Error ? err.message : 'unknown error'}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const doSave = async (user: LocalUser, kind: QuickType) => {
     if (kind === 'vehiclelog') {
-      let v: Item | undefined = vehicles.find((x) => x.id === vehicleId);
-      if (!v) {
-        if (!newVeh.trim()) return;
-        v = await createItem(user, { type: 'vehicle', title: newVeh.trim(), status: 'open', data: {}, ...vis });
-      }
+      const v: Item | undefined = vehicles.find((x) => x.id === (vehicleId || (vehicles.length === 1 ? vehicles[0]!.id : '')));
+      if (!v) return;
       let data: Record<string, unknown> = { ...v.data };
       if (odo.trim() !== '' && Number.isFinite(+odo)) data = logOdometer(data, +odo, today, today);
       if (service && MAINTENANCE_PRESETS[service]) {
@@ -145,18 +160,25 @@ export function Add() {
             ))}
           </ul>
         )}
-        {kind && kind !== 'template' && (
+        {kind === 'vehicle' && user && <VehicleForm user={user} onSaved={(v) => done(`/item/${v.id}`)} />}
+        {kind === 'vehiclelog' && !vehicles.length && (
+          <div className="space-y-3">
+            <p>Add a vehicle first, then you can log miles and service.</p>
+            <PrimaryButton onClick={() => setKind('vehicle')}>Add vehicle</PrimaryButton>
+          </div>
+        )}
+        {kind && kind !== 'template' && kind !== 'vehicle' && !(kind === 'vehiclelog' && !vehicles.length) && (
           <form className="space-y-4" onSubmit={(e) => void save(e)}>
             {kind === 'vehiclelog' ? (
               <>
                 <label className="block">
                   <span className="mb-1 block font-medium">Vehicle</span>
-                  <select className={fieldCls} value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
-                    <option value="">New vehicle…</option>
+                  <select className={fieldCls} value={vehicleId || (vehicles.length === 1 ? vehicles[0]!.id : '')} onChange={(e) => setVehicleId(e.target.value)}>
+                    {vehicles.length !== 1 && <option value="">Choose a vehicle…</option>}
                     {vehicles.map((v) => <option key={v.id} value={v.id}>{v.title}</option>)}
                   </select>
                 </label>
-                {!vehicleId && <input className={fieldCls} aria-label="Vehicle name" placeholder="Vehicle name" value={newVeh} onChange={(e) => setNewVeh(e.target.value)} />}
+                <button type="button" className="text-sm font-semibold text-accent" onClick={() => setKind('vehicle')}>+ Add a new vehicle</button>
                 <input className={fieldCls} aria-label="Odometer" inputMode="numeric" placeholder="Miles now" value={odo} onChange={(e) => setOdo(e.target.value)} />
                 <label className="block">
                   <span className="mb-1 block font-medium">Service done</span>
@@ -199,7 +221,8 @@ export function Add() {
                 )}
               </>
             )}
-            <PrimaryButton type="submit" disabled={kind === 'vehiclelog' ? !vehicleId && !newVeh.trim() : !title.trim()}>Save</PrimaryButton>
+            {error && <p role="alert" className="font-medium text-danger">{error}</p>}
+            <PrimaryButton type="submit" keepFocus disabled={saving || (kind === 'vehiclelog' ? !vehicleId && !newVeh.trim() : !title.trim())}>{saving ? 'Saving…' : 'Save'}</PrimaryButton>
           </form>
         )}
       </Sheet>
