@@ -1,87 +1,183 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Bell, FileText, Home, Car, Receipt, StickyNote, ListChecks } from 'lucide-react';
 import { useMe, usePeople } from '../lib/auth';
-import { createItem } from '../lib/store/writes';
+import { createItem, updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
+import { useItems } from '../lib/store/hooks';
 import { syncNow } from '../lib/store/sync';
-import { EmptyState, fieldCls, Header, Page, PrimaryButton, SecondaryButton } from '../components/ui';
-import { logOdometer, type Item, type Repeat } from '@iadult/shared';
+import { fieldCls, PrimaryButton, SecondaryButton, Sheet, TypePicker } from '../components/ui';
+import {
+  addMaintenanceRule, CHECKLIST_TEMPLATES, cloneChecklistTemplate, completeService, logOdometer, MAINTENANCE_PRESETS, QUICK_LABELS, quickItem,
+  rulesOf, suggestDefaults, type Item, type QuickType, type Repeat,
+} from '@iadult/shared';
 import { localToday } from './Today';
 import { AssigneePicker, RepeatPicker, VisibilitySheet, type AssignValue, type VisibilityValue } from '../components/Pickers';
 
-function vehicleData(v: { year: string; plate: string; odometer: string }) {
-  const today = localToday();
-  let d: Record<string, unknown> = { ...(v.year.trim() ? { year: v.year.trim() } : {}), ...(v.plate.trim() ? { plate: v.plate.trim() } : {}) };
-  if (v.odometer.trim() !== '' && Number.isFinite(+v.odometer)) d = logOdometer(d, +v.odometer, today, today);
-  return d;
-}
+const ICONS = { reminder: Bell, document: FileText, chore: Home, vehiclelog: Car, bill: Receipt, note: StickyNote, template: ListChecks } as const;
+const OPTIONS = (Object.keys(ICONS) as QuickType[]).map((value) => ({ value, label: QUICK_LABELS[value], icon: ICONS[value] }));
 
 export function Add() {
-  const [veh, setVeh] = useState({ year: '', plate: '', odometer: '' });
   const me = useMe().data;
   const people = usePeople().data ?? [];
   const user = useLocalUser();
   const nav = useNavigate();
+  const vehicles = useItems('vehicle') ?? [];
+  const today = localToday();
+  const [kind, setKind] = useState<QuickType | null>(null);
   const [title, setTitle] = useState('');
-  const [type, setType] = useState('reminder');
   const [due, setDue] = useState('');
   const [repeat, setRepeat] = useState<Repeat | null>(null);
+  const [amount, setAmount] = useState('');
+  const [notes, setNotes] = useState('');
+  const [more, setMore] = useState(false);
   const [vis, setVis] = useState<VisibilityValue>({ visibility: 'household', sharedWith: [] });
   const [assign, setAssign] = useState<AssignValue>({ assigneeId: null, watcherIds: [], rotation: null });
-  const [sheet, setSheet] = useState(false);
+  const [visSheet, setVisSheet] = useState(false);
+  const [vehicleId, setVehicleId] = useState('');
+  const [odo, setOdo] = useState('');
+  const [service, setService] = useState('');
+  const [newVeh, setNewVeh] = useState('');
+  const suggestion = useMemo(() => (kind ? suggestDefaults(kind, { title, today }) : null), [kind, title, today]);
+  const close = () => nav(-1);
+
+  const pick = (k: QuickType) => {
+    if (k === 'document') return nav('/docs/new', { replace: true });
+    setKind(k);
+    const d = suggestDefaults(k, { today });
+    setDue(d.dueDate ?? '');
+    setRepeat(d.repeat);
+  };
+  const applySuggestion = () => {
+    if (!suggestion) return;
+    setRepeat(suggestion.repeat);
+    if (!due) setDue(suggestion.dueDate ?? today);
+  };
+  const done = (to = '/items') => {
+    void syncNow();
+    nav(to, { replace: true });
+  };
+
   if (me?.user.role === 'viewer') {
     return (
-      <Page>
-        <Header title="Add" />
-        <EmptyState title="View-only access" text="You cannot add things." />
-      </Page>
+      <Sheet open title="Add" onClose={close}>
+        <p>You have view-only access, so you cannot add things.</p>
+      </Sheet>
     );
   }
   const visLabel = vis.visibility === 'household' ? 'Household' : vis.visibility === 'private' ? 'Only me' : `${vis.sharedWith.length} chosen`;
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!user || !title.trim()) return;
-    await createItem(user, { type, title: title.trim(), status: 'open', data: type === 'vehicle' ? (vehicleData(veh) as Item['data']) : due ? { dueDate: due, ...(repeat ? { repeat: { unit: repeat.unit, n: repeat.n } } : {}) } : {}, ...vis, ...assign });
-    void syncNow();
-    nav('/items');
+    if (!user || !kind) return;
+    if (kind === 'vehiclelog') {
+      let v: Item | undefined = vehicles.find((x) => x.id === vehicleId);
+      if (!v) {
+        if (!newVeh.trim()) return;
+        v = await createItem(user, { type: 'vehicle', title: newVeh.trim(), status: 'open', data: {}, ...vis });
+      }
+      let data: Record<string, unknown> = { ...v.data };
+      if (odo.trim() !== '' && Number.isFinite(+odo)) data = logOdometer(data, +odo, today, today);
+      if (service && MAINTENANCE_PRESETS[service]) {
+        const tpl = MAINTENANCE_PRESETS[service]!;
+        let rule = rulesOf(data).find((r) => r.name === tpl.name);
+        if (!rule) {
+          data = addMaintenanceRule(data, tpl, today, crypto.randomUUID());
+          rule = rulesOf(data).find((r) => r.name === tpl.name);
+        }
+        if (rule) data = completeService(data, rule.id, { date: today, ...(odo.trim() !== '' && Number.isFinite(+odo) ? { odometer: +odo } : {}) }, today);
+      }
+      await updateItem(user, v.id, { data: data as Item['data'] });
+      return done(`/item/${v.id}`);
+    }
+    if (kind === 'template' || kind === 'document') return;
+    if (!title.trim()) return;
+    const q = quickItem(kind, { title, dueDate: due, repeat, amount: amount.trim() === '' ? null : +amount, notes });
+    await createItem(user, { type: q.type, title: q.title, status: 'open', data: q.data as Item['data'], ...vis, ...assign });
+    done();
   };
+
+  const fromTemplate = async (id: string) => {
+    if (!user) return;
+    const t = cloneChecklistTemplate(id, () => crypto.randomUUID());
+    if (!t) return;
+    await createItem(user, { type: 'chore', title: t.title, status: 'open', data: t.data as Item['data'], ...vis });
+    done('/chores');
+  };
+
+  const heading = kind ? QUICK_LABELS[kind] : 'Add';
   return (
-    <Page>
-      <Header title="Add" subtitle="Saved on your phone first, then synced" />
-      <form className="space-y-5" onSubmit={(e) => void save(e)}>
-        <label className="block">
-          <span className="mb-1 block font-medium">What is it?</span>
-          <input className={fieldCls} value={title} onChange={(e) => setTitle(e.target.value)} />
-        </label>
-        <label className="block">
-          <span className="mb-1 block font-medium">Kind</span>
-          <select className={fieldCls} value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="reminder">Reminder</option>
-            <option value="chore">Chore</option>
-            <option value="task">Task</option>
-            <option value="vehicle">Vehicle</option>
-          </select>
-        </label>
-        {type === 'vehicle' ? (
-          <div className="grid grid-cols-3 gap-2">
-            <input className={fieldCls} aria-label="Year" inputMode="numeric" placeholder="Year" value={veh.year} onChange={(e) => setVeh({ ...veh, year: e.target.value })} />
-            <input className={fieldCls} aria-label="Plate" placeholder="Plate" value={veh.plate} onChange={(e) => setVeh({ ...veh, plate: e.target.value })} />
-            <input className={fieldCls} aria-label="Odometer" inputMode="numeric" placeholder="Miles" value={veh.odometer} onChange={(e) => setVeh({ ...veh, odometer: e.target.value })} />
-          </div>
-        ) : (
-          <>
-            <label className="block">
-              <span className="mb-1 block font-medium">Due date</span>
-              <input className={fieldCls} type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-            </label>
-            {due && <RepeatPicker value={repeat} onChange={setRepeat} />}
-          </>
+    <>
+      <Sheet open title={heading} onClose={close}>
+        {!kind && <TypePicker label="What are you adding?" options={OPTIONS} onChange={pick} />}
+        {kind === 'template' && (
+          <ul className="space-y-2">
+            {Object.entries(CHECKLIST_TEMPLATES).map(([id, t]) => (
+              <li key={id}>
+                <SecondaryButton onClick={() => void fromTemplate(id)}>{t.name} ({t.steps.length} steps)</SecondaryButton>
+              </li>
+            ))}
+          </ul>
         )}
-        <SecondaryButton onClick={() => setSheet(true)}>Who can see: {visLabel}</SecondaryButton>
-        <AssigneePicker value={assign} people={people} onChange={setAssign} />
-        <PrimaryButton type="submit" disabled={!title.trim()}>Save</PrimaryButton>
-      </form>
-      {sheet && me && <VisibilitySheet value={vis} people={people} meId={me.user.id} onChange={setVis} onClose={() => setSheet(false)} />}
-    </Page>
+        {kind && kind !== 'template' && (
+          <form className="space-y-4" onSubmit={(e) => void save(e)}>
+            {kind === 'vehiclelog' ? (
+              <>
+                <label className="block">
+                  <span className="mb-1 block font-medium">Vehicle</span>
+                  <select className={fieldCls} value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
+                    <option value="">New vehicle…</option>
+                    {vehicles.map((v) => <option key={v.id} value={v.id}>{v.title}</option>)}
+                  </select>
+                </label>
+                {!vehicleId && <input className={fieldCls} aria-label="Vehicle name" placeholder="Vehicle name" value={newVeh} onChange={(e) => setNewVeh(e.target.value)} />}
+                <input className={fieldCls} aria-label="Odometer" inputMode="numeric" placeholder="Miles now" value={odo} onChange={(e) => setOdo(e.target.value)} />
+                <label className="block">
+                  <span className="mb-1 block font-medium">Service done</span>
+                  <select className={fieldCls} value={service} onChange={(e) => setService(e.target.value)}>
+                    <option value="">None</option>
+                    {Object.entries(MAINTENANCE_PRESETS).map(([k, p]) => <option key={k} value={k}>{p.name}</option>)}
+                  </select>
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="block">
+                  <span className="mb-1 block font-medium">What is it?</span>
+                  <input className={fieldCls} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />
+                </label>
+                {kind === 'bill' && <input className={fieldCls} aria-label="Amount" inputMode="decimal" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} />}
+                {kind !== 'note' && (
+                  <label className="block">
+                    <span className="mb-1 block font-medium">Due date</span>
+                    <input className={fieldCls} type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+                  </label>
+                )}
+                {suggestion && (suggestion.repeat || suggestion.everyMiles) && title.trim() && (
+                  <SecondaryButton onClick={applySuggestion}>
+                    Suggested: every {suggestion.repeat ? `${suggestion.repeat.n} ${suggestion.repeat.unit}` : ''}
+                    {suggestion.everyMiles ? ` or ${suggestion.everyMiles.toLocaleString()} mi` : ''}
+                  </SecondaryButton>
+                )}
+                <SecondaryButton onClick={() => setMore(!more)}>{more ? 'Fewer details' : 'More details'}</SecondaryButton>
+                {more && (
+                  <div className="space-y-4">
+                    {kind !== 'note' && due && <RepeatPicker value={repeat} onChange={setRepeat} />}
+                    <label className="block">
+                      <span className="mb-1 block font-medium">Notes</span>
+                      <textarea className={fieldCls} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                    </label>
+                    <SecondaryButton onClick={() => setVisSheet(true)}>Who can see: {visLabel}</SecondaryButton>
+                    <AssigneePicker value={assign} people={people} onChange={setAssign} />
+                  </div>
+                )}
+              </>
+            )}
+            <PrimaryButton type="submit" disabled={kind === 'vehiclelog' ? !vehicleId && !newVeh.trim() : !title.trim()}>Save</PrimaryButton>
+          </form>
+        )}
+      </Sheet>
+      {visSheet && me && <VisibilitySheet value={vis} people={people} meId={me.user.id} onChange={setVis} onClose={() => setVisSheet(false)} />}
+    </>
   );
 }

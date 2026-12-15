@@ -7,6 +7,7 @@ test('an item added offline shows at once and reaches the server when back onlin
   await signInAsOwner(page);
   await page.goto('/add');
   await context.setOffline(true);
+  await page.getByRole('button', { name: 'Reminder' }).click();
   await page.getByLabel('What is it?').fill(TITLE);
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name: 'Items' })).toBeVisible();

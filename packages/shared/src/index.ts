@@ -11,3 +11,4 @@ export * from './documents.js';
 export * from './vehicles.js';
 export * from './chores.js';
 export * from './customFields.js';
+export * from './quickAdd.js';
