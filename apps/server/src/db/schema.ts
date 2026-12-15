@@ -226,3 +226,20 @@ export const reminderEvents = sqliteTable(
   },
   (t) => [uniqueIndex('reminder_events_unique').on(t.itemId, t.dueDate, t.kind, t.userId)],
 );
+
+/** Uploaded files. The bytes live in DATA_DIR/files/<first 2 hex>/<storedHash>; sensitive ones are encrypted there. */
+export const files = sqliteTable('files', {
+  id: text('id').primaryKey(),
+  householdId: text('household_id').notNull(),
+  uploaderId: text('uploader_id').notNull(),
+  name: text('name').notNull(),
+  mime: text('mime').notNull(),
+  /** Size of the original bytes. */
+  size: integer('size').notNull(),
+  /** SHA-256 of the original bytes. */
+  contentHash: text('content_hash').notNull(),
+  /** SHA-256 of the bytes as stored (differs from contentHash when encrypted); also the file name on disk. */
+  storedHash: text('stored_hash').notNull(),
+  sensitive: integer('sensitive', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull(),
+});

@@ -6,6 +6,7 @@ import { dataPaths, type Config } from './config.js';
 export interface Secrets {
   sessionSecret: string;
   vapid: { publicKey: string; privateKey: string };
+  filesKey: Buffer;
   /** Names of secrets that were created on this run (for a log line, never the values). */
   created: string[];
 }
@@ -68,5 +69,13 @@ export function bootstrapDataDir(config: Config): Secrets {
     writePrivate(vf, JSON.stringify(vapid, null, 2) + '\n');
     created.push('VAPID keys');
   }
-  return { sessionSecret, vapid, created };
+  const kf = path.join(dirs.keys, 'files.key');
+  let filesKey: Buffer;
+  if (fs.existsSync(kf)) filesKey = Buffer.from(fs.readFileSync(kf, 'utf8').trim(), 'hex');
+  else {
+    filesKey = crypto.randomBytes(32);
+    writePrivate(kf, filesKey.toString('hex') + '\n');
+    created.push('document encryption key');
+  }
+  return { sessionSecret, vapid, filesKey, created };
 }
