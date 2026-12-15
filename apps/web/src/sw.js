@@ -8,7 +8,10 @@ cleanupOutdatedCaches();
 // Opening any page while offline gets the app shell; API calls are never answered from here.
 registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }));
 
-self.addEventListener('install', () => self.skipWaiting());
+// A new version waits until the page asks for it (the "Update app" button), then takes over.
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('push', (event) => {

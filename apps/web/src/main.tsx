@@ -5,8 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './App';
 import './index.css';
 import { applyTheme, getTheme } from './lib/theme';
+import { registerServiceWorker } from './lib/update';
 
 applyTheme(getTheme());
+registerServiceWorker();
 
 const queryClient = new QueryClient();
 const container = document.getElementById('root');

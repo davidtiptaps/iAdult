@@ -7,12 +7,27 @@ import { AVATAR_COLORS, ROLE_LABEL, type Person, type Prefs, type Role } from '.
 import { Avatar, btnDanger, btnPrimary, btnSecondary, card, inputCls, muted } from '../components/Avatar';
 import { ColorPicker } from './Setup';
 import { getTheme, setTheme, type ThemeChoice } from '../lib/theme';
+import { applyUpdate, checkForUpdate, useUpdateState } from '../lib/update';
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
   { value: 'system', label: 'System' },
 ];
+
+function UpdateApp() {
+  const { available, checking, lastChecked } = useUpdateState();
+  return (
+    <div className="space-y-2">
+      <button className={available ? btnPrimary : btnSecondary} disabled={checking} onClick={available ? applyUpdate : () => void checkForUpdate()}>
+        {available ? 'Update app now' : checking ? 'Checking…' : 'Check for updates'}
+      </button>
+      <p className={muted}>
+        {available ? 'A new version is ready. Updating reloads the app.' : lastChecked ? 'You have the latest version.' : 'Fetches the newest version of the app.'}
+      </p>
+    </div>
+  );
+}
 
 function ThemePicker() {
   const [choice, setChoice] = useState<ThemeChoice>(getTheme());
@@ -130,6 +145,10 @@ function Profile() {
       <Section title="Appearance">
         <ThemePicker />
         <p className={muted}>System follows your phone's light or dark setting.</p>
+      </Section>
+
+      <Section title="App">
+        <UpdateApp />
       </Section>
 
       <Section title="Notifications">

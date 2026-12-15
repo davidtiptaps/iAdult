@@ -8,7 +8,8 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: false, // registered in src/lib/update.ts
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.js',
