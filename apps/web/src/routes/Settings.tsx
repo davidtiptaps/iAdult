@@ -9,7 +9,7 @@ import { AVATAR_COLORS, ROLE_LABEL, type Person, type Prefs, type Role } from '.
 import { Avatar, btnDanger, btnPrimary, btnSecondary, card, inputCls, muted } from '../components/Avatar';
 import { ColorPicker } from './Setup';
 import { getTheme, setTheme, type ThemeChoice } from '../lib/theme';
-import { applyUpdate, checkForUpdate, useUpdateState } from '../lib/update';
+import { APP_VERSION, applyUpdate, checkForUpdate, useUpdateState } from '../lib/update';
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: 'light', label: 'Light' },
@@ -18,11 +18,11 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
 ];
 
 function UpdateApp() {
-  const { available, checking, lastChecked } = useUpdateState();
+  const { available, checking, lastChecked, newVersion } = useUpdateState();
   return (
     <div className="space-y-2">
       <button className={available ? btnPrimary : btnSecondary} disabled={checking} onClick={available ? applyUpdate : () => void checkForUpdate()}>
-        {available ? 'Update app now' : checking ? 'Checking…' : 'Check for updates'}
+        {available ? (newVersion ? `Update to ${newVersion}` : 'Update app now') : checking ? 'Checking…' : 'Check for updates'}
       </button>
       <p className={muted}>
         {available ? 'A new version is ready. Updating reloads the app.' : lastChecked ? 'You have the latest version.' : 'Fetches the newest version of the app.'}
@@ -74,15 +74,24 @@ export function About() {
   const { data } = useQuery({ queryKey: ['health-info'], queryFn: fetchHealthInfo });
   return (
     <div className="space-y-1">
-      <p>iAdult household life admin</p>
+      <p className="font-medium">iAdult {APP_VERSION}</p>
       <p className={muted}>Server version: {data?.version ?? 'unknown'}</p>
+    </div>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="mt-8 space-y-4" role="group" aria-label={title}>
+      <h2 className="px-1 text-sm font-semibold uppercase tracking-wide text-ink-2">{title}</h2>
+      {children}
     </div>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className={`${card} mt-5 space-y-4`}>
+    <section className={`${card} space-y-4`}>
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -107,7 +116,7 @@ async function enablePush(): Promise<string> {
   return 'Notifications are on for this device.';
 }
 
-function Profile() {
+function Profile({ part }: { part: 'you' | 'prefs' | 'app' }) {
   const me = useMe().data!;
   const qc = useQueryClient();
   const reset = useResetSession();
@@ -148,8 +157,7 @@ function Profile() {
     onError: (e) => setMsg(friendlyPasskeyError(e)),
   });
   const p = prefs.data;
-  return (
-    <>
+  const profileSec = (
       <Section title="My profile">
         <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); saveProfile.mutate(); }}>
           <label className="block">
@@ -171,28 +179,27 @@ function Profile() {
         </form>
       </Section>
 
+  );
+  const appearanceSec = (
       <Section title="Appearance">
         <ThemePicker />
         <p className={muted}>System follows your phone's light or dark setting.</p>
       </Section>
 
+  );
+  const syncSec = (
       <Section title="Sync and backups">
         <SyncAndBackups />
       </Section>
 
-      <Section title="Checklist templates">
-        <p className={muted}>Start a checklist from a template in the Add sheet.</p>
-        <Link className="text-base font-semibold text-accent" to="/add">Open Add sheet</Link>
-      </Section>
-
+  );
+  const appSec = (
       <Section title="App">
+        <About />
         <UpdateApp />
       </Section>
-
-      <Section title="About">
-        <About />
-      </Section>
-
+  );
+  const notifSec = (
       <Section title="Notifications">
         {p && (
           <>
@@ -226,6 +233,8 @@ function Profile() {
         </button>
       </Section>
 
+  );
+  const signinSec = (
       <Section title="Sign-in and app lock">
         <p className={muted}>{me.user.hasPin ? 'You have a PIN.' : 'You have no PIN yet.'}</p>
         <div className="grid gap-3">
@@ -240,6 +249,8 @@ function Profile() {
         {msg && <p role="status">{msg}</p>}
       </Section>
 
+  );
+  const devicesSec = (
       <Section title="My devices">
         <ul className="space-y-2">
           {devices.data?.map((d) => (
@@ -254,10 +265,15 @@ function Profile() {
         </ul>
       </Section>
 
-      <button
-        className={`${btnSecondary} mt-5`}
-        onClick={() => void api('POST', '/auth/logout', {}).then(() => reset())}
-      >
+  );
+  if (part === 'prefs') return <>{appearanceSec}{notifSec}</>;
+  if (part === 'app') return <>{syncSec}{appSec}</>;
+  return (
+    <>
+      {profileSec}
+      {signinSec}
+      {devicesSec}
+      <button className={btnSecondary} onClick={() => void api('POST', '/auth/logout', {}).then(() => reset())}>
         Sign out of this device
       </button>
     </>
@@ -434,10 +450,25 @@ export function Settings() {
   return (
     <section>
       <h1 className="text-2xl font-semibold">Settings</h1>
-      <p className="mt-4 text-base" role="status">{status}</p>
-      {me && (me.user.role === "owner" || me.user.role === "adult") && <p className="mt-4"><Link className="text-base font-semibold text-accent" to="/custom-fields">Custom fields</Link></p>}
-      {me && <Members />}
-      {me && <Profile />}
+      <p className={`mt-1 text-sm ${muted}`} role="status">{status}</p>
+      {me && (
+        <>
+          <Group title="Household">
+            <Members />
+            <Section title="Shortcuts">
+              <ul className="divide-y divide-line">
+                {(me.user.role === 'owner' || me.user.role === 'adult') && (
+                  <li><Link className="flex min-h-[44px] items-center justify-between font-medium" to="/custom-fields">Custom fields <span aria-hidden>›</span></Link></li>
+                )}
+                <li><Link className="flex min-h-[44px] items-center justify-between font-medium" to="/add">Checklist templates <span aria-hidden>›</span></Link></li>
+              </ul>
+            </Section>
+          </Group>
+          <Group title="You"><Profile part="you" /></Group>
+          <Group title="Preferences"><Profile part="prefs" /></Group>
+          <Group title="App"><Profile part="app" /></Group>
+        </>
+      )}
     </section>
   );
 }

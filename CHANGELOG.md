@@ -4,6 +4,8 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
+- 2.1.0: the app now has a version number (shown in Settings and in the update banner, e.g. "Update to 2.1.0"), a nicer floating update banner, and a tidier Settings page grouped into Household, You, Preferences and App.
+
 - New look: soft, rounded dashboard style with light and dark themes, a floating bottom bar (Today, Items, Add, Search, Docs) and a new app icon.
 - Today screen built from your real reminders: next up, expiring documents, reminder tiles with on/off switches, pins and a household filter.
 - Everything is saved on the phone first and syncs when online, so adding and editing works in airplane mode.

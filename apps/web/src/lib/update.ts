@@ -2,8 +2,21 @@
 // "Update app" tells it to take over, then the page reloads onto the new version.
 import { useSyncExternalStore } from 'react';
 
-type State = { available: boolean; checking: boolean; lastChecked: number | null };
-let state: State = { available: false, checking: false, lastChecked: null };
+type State = { available: boolean; checking: boolean; lastChecked: number | null; newVersion: string | null };
+let state: State = { available: false, checking: false, lastChecked: null, newVersion: null };
+
+/** The version this copy of the app was built as, e.g. "2.1.0". */
+export const APP_VERSION: string = __APP_VERSION__;
+
+async function loadNewVersion() {
+  try {
+    const r = await fetch('/version.json', { cache: 'no-store' });
+    const v = ((await r.json()) as { version?: string }).version;
+    if (v && v !== APP_VERSION) set({ newVersion: v });
+  } catch {
+    // offline: the banner just says "A new version"
+  }
+}
 const listeners = new Set<() => void>();
 let registration: ServiceWorkerRegistration | undefined;
 
@@ -14,7 +27,10 @@ function set(patch: Partial<State>) {
 
 function watch(reg: ServiceWorkerRegistration) {
   const check = () => {
-    if (reg.waiting && navigator.serviceWorker.controller) set({ available: true });
+    if (reg.waiting && navigator.serviceWorker.controller) {
+      set({ available: true });
+      void loadNewVersion();
+    }
   };
   check();
   reg.addEventListener('updatefound', () => {
@@ -44,7 +60,10 @@ export async function checkForUpdate(): Promise<void> {
   set({ checking: true });
   try {
     await registration.update();
-    if (registration.waiting && navigator.serviceWorker.controller) set({ available: true });
+    if (registration.waiting && navigator.serviceWorker.controller) {
+      set({ available: true });
+      void loadNewVersion();
+    }
   } catch {
     // offline: nothing to check
   } finally {

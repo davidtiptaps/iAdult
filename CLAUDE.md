@@ -26,3 +26,9 @@ the coordinator pushes main there after finished work. Never pull over local wor
 ## Pack order
 00 Protocol, 01 Master Spec, 02 Testing & Release, 03 Server, 04 Household, 05 Layout & Backend.
 After finishing a document, run the Finish Protocol in docs/spec/00 and ask for the next one.
+
+## Versioning
+The app version (shown in Settings and in the update banner, e.g. "Update to 2.1.1") lives in apps/web/package.json.
+Scheme: MAJOR.MINOR.PATCH. Patch = fixes and small tweaks, minor = new feature, major = big redesign.
+Every merge to main that changes the app bumps it first: `pnpm bump patch` (or `minor` / `major`),
+then add a line to CHANGELOG.md. The build publishes /version.json so the banner knows what is waiting.
