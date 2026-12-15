@@ -109,6 +109,10 @@
   --spacing-page: 24px;
 }
 
+html {
+  background: var(--page);
+}
+
 html,
 body {
   overscroll-behavior-y: none;

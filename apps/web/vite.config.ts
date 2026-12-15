@@ -21,7 +21,7 @@ export default defineConfig({
         start_url: '/',
         // Page background and dark card colour from the design tokens (src/index.css).
         background_color: '#e8e9ee',
-        theme_color: '#2b2d3a',
+        theme_color: '#e8e9ee',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
