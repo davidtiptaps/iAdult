@@ -2,7 +2,7 @@ import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { v7 as uuidv7 } from 'uuid';
 import { z } from 'zod';
-import { Id, ItemCreate, ItemUpdate, type Clock, type Item } from '@iadult/shared';
+import { Id, ItemCreate, searchAll, ItemUpdate, type Clock, type Item } from '@iadult/shared';
 import { authorize, canSeeItem, type ItemResource } from '../auth/permissions.js';
 import { AuthService, requireAuth, toActor, type Auth } from '../auth/service.js';
 import type { Config } from '../config.js';
@@ -111,6 +111,24 @@ export function itemRoutes(
     if (q.data.tag) conds.push(sql`exists (select 1 from json_each(${items.tags}) where value = ${q.data.tag})`);
     const rows = db.select().from(items).where(and(...conds)).orderBy(items.createdAt).all();
     return visibleRows(a, rows).map(({ row, shared, now, active }) => toItem(row, shared, now, active));
+  });
+
+  // Search runs only over rows the caller may see, so private and sensitive items never appear.
+  app.get('/search', { preHandler: auth }, (req, reply) => {
+    const q = z
+      .object({ q: z.string().max(200).default(''), type: z.string().optional() })
+      .safeParse(req.query);
+    if (!q.success) return bad(reply, q.error);
+    const a = req.auth!;
+    const rows = db
+      .select()
+      .from(items)
+      .where(and(eq(items.householdId, a.user.householdId), isNull(items.deletedAt)))
+      .all();
+    const visible = visibleRows(a, rows).map(({ row, shared, now, active }) => toItem(row, shared, now, active));
+    return searchAll(visible, q.data.q, { types: q.data.type ? q.data.type.split(',') : [] })
+      .slice(0, 50)
+      .map((h) => h.item);
   });
 
   function visibleRows(a: Auth, rows: Row[]) {
