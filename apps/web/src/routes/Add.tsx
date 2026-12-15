@@ -78,9 +78,11 @@ export function Add() {
   }
   const visLabel = vis.visibility === 'household' ? 'Household' : vis.visibility === 'private' ? 'Only me' : `${vis.sharedWith.length} chosen`;
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (saving) return;
+  const lastTap = useRef(0);
+  const save = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (saving || Date.now() - lastTap.current < 700) return;
+    lastTap.current = Date.now();
     if (!user) {
       setError('Still signing in. Wait a moment and tap Save again.');
       return;
@@ -222,7 +224,7 @@ export function Add() {
               </>
             )}
             {error && <p role="alert" className="font-medium text-danger">{error}</p>}
-            <PrimaryButton type="submit" keepFocus disabled={saving || (kind === 'vehiclelog' ? !vehicleId && vehicles.length !== 1 : !title.trim())}>{saving ? 'Saving…' : 'Save'}</PrimaryButton>
+            <PrimaryButton type="submit" keepFocus onPointerUp={() => void save()} disabled={saving || (kind === 'vehiclelog' ? !vehicleId && vehicles.length !== 1 : !title.trim())}>{saving ? 'Saving…' : 'Save'}</PrimaryButton>
           </form>
         )}
       </Sheet>

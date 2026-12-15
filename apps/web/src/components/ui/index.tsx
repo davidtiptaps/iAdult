@@ -414,7 +414,7 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
         aria-labelledby={id}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="mx-auto w-full max-w-xl rounded-t-card bg-card p-page pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-ink"
+        className="mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-card bg-card p-page pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-ink"
       >
         <h2 id={id} className="mb-3 text-xl font-bold">{title}</h2>
         {children}
@@ -505,6 +505,7 @@ export function PrimaryButton({
   type = 'button',
   disabled,
   keepFocus,
+  onPointerUp,
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -512,6 +513,8 @@ export function PrimaryButton({
   disabled?: boolean;
   /** Stops the tap blurring the focused input first (on iOS the keyboard closing shifts the layout and the tap is lost). */
   keepFocus?: boolean;
+  /** Extra tap handler for iOS, where the click after a tap can get lost. */
+  onPointerUp?: () => void;
 }) {
   return (
     <button
@@ -519,6 +522,7 @@ export function PrimaryButton({
       onClick={onClick}
       disabled={disabled}
       onPointerDown={keepFocus ? (e) => e.preventDefault() : undefined}
+      onPointerUp={onPointerUp}
       className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-6 text-base font-semibold text-on-accent disabled:opacity-50"
     >
       {children}
