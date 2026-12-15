@@ -277,7 +277,7 @@ export function doctor(config: Config): DoctorReport {
   for (const [k, d] of Object.entries(dirs)) {
     if (!fs.existsSync(d)) problems.push(`missing folder: ${k} (${d})`);
   }
-  for (const k of ['session-secret.txt', 'vapid.json']) {
+  for (const k of ['session-secret.txt', 'vapid.json', 'files.key']) {
     if (
       !fs.existsSync(path.join(dirs.keys, k)) &&
       !(k === 'session-secret.txt' && config.sessionSecret)
@@ -305,6 +305,16 @@ export function doctor(config: Config): DoctorReport {
         );
       const fk = db.pragma('foreign_key_check') as unknown[];
       if (fk.length) problems.push(`${fk.length} foreign key violation(s)`);
+      // Every file the database knows about must exist on disk.
+      if (applied >= expected) {
+        const rows = db.prepare('select id, stored_hash as h from files').all() as Array<{ id: string; h: string }>;
+        let missing = 0;
+        for (const r of rows) {
+          if (!fs.existsSync(path.join(dirs.files, r.h.slice(0, 2), r.h))) missing++;
+        }
+        if (missing) problems.push(`${missing} document file(s) are missing from the files folder`);
+        notes.push(`${rows.length} document file record(s) checked against the files folder`);
+      }
     } finally {
       db.close();
     }
@@ -324,9 +334,6 @@ export function doctor(config: Config): DoctorReport {
     }
     notes.push(`${n} uploaded file(s) checked`);
   }
-  notes.push(
-    'Document records do not exist yet, so database-to-file references are not checked (doc 05).',
-  );
   const last = latestBackup(dirs.backups);
   if (!last) notes.push('No backup yet.');
   else {

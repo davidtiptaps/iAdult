@@ -31,6 +31,10 @@ export interface Config {
   serverDeviceId: string;
   /** Web Push (VAPID) keys, filled in by the server at start. Undefined in tests. */
   vapid?: { publicKey: string; privateKey: string };
+  /** 32-byte key that encrypts sensitive documents at rest (keys/files.key). */
+  filesKey?: Buffer;
+  /** Largest upload accepted, in MB. */
+  maxUploadMb: number;
 }
 
 /** Pre-doc-04 development data used one fixed household and user; first-run setup adopts them so items are kept. */
@@ -56,6 +60,7 @@ const envSchema = z.object({
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
   BACKUP_KEEP_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
   BACKUP_MIRROR_DIR: z.string().min(1).optional(),
+  MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(500).default(50),
   TIMEZONE: z.string().min(1).optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   WEB_DIR: z.string().min(1).optional(),
@@ -194,6 +199,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     SESSION_SECRET: env.SESSION_SECRET || undefined,
     BACKUP_KEEP_DAYS: env.BACKUP_KEEP_DAYS || undefined,
     BACKUP_MIRROR_DIR: env.BACKUP_MIRROR_DIR || undefined,
+    MAX_UPLOAD_MB: env.MAX_UPLOAD_MB || undefined,
     TIMEZONE: env.TIMEZONE || undefined,
     LOG_LEVEL: env.LOG_LEVEL || undefined,
     WEB_DIR: env.WEB_DIR || undefined,
@@ -222,6 +228,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     sessionSecret: parsed.data.SESSION_SECRET,
     backupKeepDays: parsed.data.BACKUP_KEEP_DAYS,
     backupMirrorDir: parsed.data.BACKUP_MIRROR_DIR,
+    maxUploadMb: parsed.data.MAX_UPLOAD_MB,
     timezone: parsed.data.TIMEZONE ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     logLevel: parsed.data.LOG_LEVEL,
     webDir: parsed.data.WEB_DIR ?? path.join(repoRoot, 'apps', 'web', 'dist'),

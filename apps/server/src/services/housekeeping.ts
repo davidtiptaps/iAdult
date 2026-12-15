@@ -2,6 +2,7 @@ import { and, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import { PURGE_GRACE_MS } from '../routes/people.js';
 import type { AuthService } from '../auth/service.js';
 import { devices, itemAccess, items, notifications, passkeys, sessions, users } from '../db/schema.js';
+import { reminderRule, type Item } from '@iadult/shared';
 import { audit } from './audit.js';
 import { effectiveAssignee } from './assignment.js';
 import { notify } from './notifications.js';
@@ -65,7 +66,9 @@ export async function runHousekeeping(svc: AuthService): Promise<{ purged: numbe
   const open = db.select().from(items).where(and(isNull(items.deletedAt), isNull(items.archivedAt), lte(items.createdAt, nowIso))).all();
   const activeIds = new Set(db.select({ id: users.id }).from(users).where(eq(users.status, 'active')).all().map((x) => x.id));
   for (const it of open) {
-    const due = typeof it.data.dueDate === 'string' ? it.data.dueDate : null;
+    // Switched-off reminders stay quiet, and a snoozed one waits for its new date.
+    const rule = reminderRule(it as unknown as Item);
+    const due = rule && rule.enabled ? rule.effectiveDue : null;
     if (!due || due >= today || it.status === 'done') continue;
     const assignee = effectiveAssignee(it.assigneeId, it.rotation, now, (id) => activeIds.has(id));
     const targets = new Set<string>([...(assignee ? [assignee] : []), ...it.watcherIds]);

@@ -32,7 +32,7 @@ export interface Harness {
   push: FakePush;
 }
 
-export function harness(): Harness {
+export function harness(config: Record<string, unknown> = {}): Harness {
   const clock = new TestClock();
   const push = new FakePush();
   let svc!: AuthService;
@@ -40,7 +40,7 @@ export function harness(): Harness {
     dbPath: ':memory:',
     clock,
     push,
-    config: { appEnv: 'test' },
+    config: { appEnv: 'test', ...config },
     onReady: (s) => {
       svc = s;
     },
@@ -56,12 +56,13 @@ export class Client {
     readonly userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',
   ) {}
 
-  async req(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: unknown) {
+  async req(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: unknown, extraHeaders: Record<string, string> = {}) {
     const res = await this.app.inject({
       method,
       url: url.startsWith('/') ? url : `/${url}`,
       payload: payload as never,
       headers: {
+        ...extraHeaders,
         'user-agent': this.userAgent,
         cookie: [...this.cookies].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('; '),
       },
@@ -79,6 +80,7 @@ export class Client {
   get = (url: string) => this.req('GET', url);
   post = (url: string, body?: unknown) => this.req('POST', `/api${url}`, body ?? {});
   patch = (url: string, body?: unknown) => this.req('PATCH', `/api${url}`, body ?? {});
+  upload = (url: string, body: Buffer, mime: string) => this.req('POST', `/api${url}`, body, { 'content-type': mime });
   del = (url: string) => this.req('DELETE', `/api${url}`);
   api = (url: string) => this.req('GET', `/api${url}`);
 }

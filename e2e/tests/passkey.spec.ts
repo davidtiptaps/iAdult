@@ -26,7 +26,7 @@ test('an invited person registers a real passkey and signs back in with it', asy
   await sam.getByLabel('I have saved my recovery code').check();
   await sam.getByRole('button', { name: 'Continue' }).click();
   await sam.getByRole('button', { name: 'Start using iAdult' }).click();
-  await expect(sam.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(sam.getByRole('heading', { name: /^Hi / })).toBeVisible();
 
   // The invite link now fails with a friendly message.
   const again = await ctx.newPage();

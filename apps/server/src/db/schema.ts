@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const households = sqliteTable('households', {
   id: text('id').primaryKey(),
@@ -68,6 +68,8 @@ export const items = sqliteTable(
     rotation: text('rotation', { mode: 'json' }).$type<{ userIds: string[] } | null>(),
     /** Last editor, for the small "edited by X" note. */
     editedBy: text('edited_by'),
+    /** Per-field hybrid logical clock of the last accepted write (field-level last-write-wins). */
+    fieldClocks: text('field_clocks', { mode: 'json' }).$type<Record<string, string>>().notNull().default({}),
   },
   (t) => [index('items_household_type_idx').on(t.householdId, t.type)],
 );
@@ -199,4 +201,45 @@ export const accessTombstones = sqliteTable('access_tombstones', {
   itemId: text('item_id').notNull(),
   userId: text('user_id').notNull(),
   at: text('at').notNull(),
+});
+
+/** Mutations the server has already handled, so a retried push is harmless. */
+export const syncMutations = sqliteTable('sync_mutations', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  status: text('status').notNull(),
+  reason: text('reason'),
+  at: text('at').notNull(),
+});
+
+/** One row per reminder that has been announced, so the same due date never notifies twice. */
+export const reminderEvents = sqliteTable(
+  'reminder_events',
+  {
+    id: text('id').primaryKey(),
+    itemId: text('item_id').notNull(),
+    dueDate: text('due_date').notNull(),
+    /** due | overdue */
+    kind: text('kind').notNull(),
+    userId: text('user_id').notNull(),
+    at: text('at').notNull(),
+  },
+  (t) => [uniqueIndex('reminder_events_unique').on(t.itemId, t.dueDate, t.kind, t.userId)],
+);
+
+/** Uploaded files. The bytes live in DATA_DIR/files/<first 2 hex>/<storedHash>; sensitive ones are encrypted there. */
+export const files = sqliteTable('files', {
+  id: text('id').primaryKey(),
+  householdId: text('household_id').notNull(),
+  uploaderId: text('uploader_id').notNull(),
+  name: text('name').notNull(),
+  mime: text('mime').notNull(),
+  /** Size of the original bytes. */
+  size: integer('size').notNull(),
+  /** SHA-256 of the original bytes. */
+  contentHash: text('content_hash').notNull(),
+  /** SHA-256 of the bytes as stored (differs from contentHash when encrypted); also the file name on disk. */
+  storedHash: text('stored_hash').notNull(),
+  sensitive: integer('sensitive', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull(),
 });

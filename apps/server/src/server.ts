@@ -34,7 +34,7 @@ const app = buildApp({
   },
   scheduler: true,
   dbPath: config.dbPath,
-  config: { ...config, sessionSecret: secrets.sessionSecret, vapid: secrets.vapid },
+  config: { ...config, sessionSecret: secrets.sessionSecret, vapid: secrets.vapid, filesKey: secrets.filesKey },
   logStream,
 });
 if (secrets.created.length) app.log.info(`Created on first run: ${secrets.created.join(', ')}`);

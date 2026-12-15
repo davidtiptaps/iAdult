@@ -1,25 +1,124 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
 
-:root {
-  color-scheme: light dark;
+/*
+ * Design tokens (doc 05, section 2). Components use the token utilities
+ * (bg-page, bg-card, text-ink ...) and never hard-coded hex values.
+ * Theme: no data-theme attribute = follow the system; "light" or "dark" forces one.
+ */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --page: #e8e9ee;
+  --card: #f3f3f6;
+  --card-shadow: 0 6px 14px rgba(120, 125, 145, 0.15);
+  --ink: #1d1f2a;
+  --ink-2: #5b5f6b;
+  --dark-card: #2b2d3a;
+  --on-dark: #ffffff;
+  --on-dark-2: #c4c7d4;
+  --accent: #ff8a1f;
+  --on-accent: #1d1f2a;
+  --hero-from: #2a6fd6;
+  --hero-to: #2f95c4;
+  --on-hero: #ffffff;
+  --warn: #ffd23f;
+  --on-warn: #1d1f2a;
+  --warn-chip: #ffe9a8;
+  --on-warn-chip: #7a4a00;
+  --danger: #c0392b;
+  --toggle-on: #15161c;
+  --toggle-off: #c9cbd3;
+  --knob: #ffffff;
+  --line: rgba(120, 125, 145, 0.25);
+  --focus: #2a6fd6;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #14151b;
+  --card: #1e2029;
+  --card-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+  --ink: #f1f2f6;
+  --ink-2: #a3a7b5;
+  --dark-card: #0d0e12;
+  --on-dark: #ffffff;
+  --on-dark-2: #a3a7b5;
+  --hero-from: #1f4f9c;
+  --hero-to: #20708f;
+  --warn-chip: #5a4300;
+  --on-warn-chip: #ffe9a8;
+  --danger: #ff7a6b;
+  --toggle-on: #e8e9ee;
+  --toggle-off: #3a3d4a;
+  --knob: #14151b;
+  --line: rgba(163, 167, 181, 0.25);
+  --focus: #6aa4ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='dark']) {
+    color-scheme: dark;
+    --page: #14151b;
+    --card: #1e2029;
+    --card-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+    --ink: #f1f2f6;
+    --ink-2: #a3a7b5;
+    --dark-card: #0d0e12;
+    --on-dark: #ffffff;
+    --on-dark-2: #a3a7b5;
+    --hero-from: #1f4f9c;
+    --hero-to: #20708f;
+    --warn-chip: #5a4300;
+    --on-warn-chip: #ffe9a8;
+    --danger: #ff7a6b;
+    --toggle-on: #e8e9ee;
+    --toggle-off: #3a3d4a;
+    --knob: #14151b;
+    --line: rgba(163, 167, 181, 0.25);
+    --focus: #6aa4ff;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-dark-card: var(--dark-card);
+  --color-on-dark: var(--on-dark);
+  --color-on-dark-2: var(--on-dark-2);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-hero-from: var(--hero-from);
+  --color-hero-to: var(--hero-to);
+  --color-on-hero: var(--on-hero);
+  --color-warn: var(--warn);
+  --color-on-warn: var(--on-warn);
+  --color-warn-chip: var(--warn-chip);
+  --color-on-warn-chip: var(--on-warn-chip);
+  --color-danger: var(--danger);
+  --color-toggle-on: var(--toggle-on);
+  --color-toggle-off: var(--toggle-off);
+  --color-knob: var(--knob);
+  --color-line: var(--line);
+  --color-focus: var(--focus);
+  --shadow-card: var(--card-shadow);
+  --radius-card: 24px;
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --spacing-page: 24px;
 }
 
 body {
   margin: 0;
-  background: #f8fafc;
-  color: #0f172a;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background: #0f172a;
-    color: #f1f5f9;
-  }
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

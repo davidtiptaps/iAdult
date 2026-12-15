@@ -1,0 +1,121 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { completeReminder, isYmd, snoozeReminder, type Item, type Repeat } from '@iadult/shared';
+import { useMe } from '../lib/auth';
+import { localToday } from './Today';
+import { useItem } from '../lib/store/hooks';
+import { deleteItem, updateItem } from '../lib/store/writes';
+import { useLocalUser } from '../lib/store/localUser';
+import { RepeatPicker } from '../components/Pickers';
+import { DocumentSection } from './DocumentSection';
+import { Card, EmptyState, fieldCls, Header, Page, PrimaryButton, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
+
+const VIS: Record<string, string> = { household: 'Everyone in the household', private: 'Only me', shared: 'People I chose' };
+
+export function ItemDetail() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const me = useMe().data;
+  const user = useLocalUser();
+  const item = useItem(id);
+  const [title, setTitle] = useState('');
+  const [notes, setNotes] = useState('');
+  useEffect(() => {
+    if (item) {
+      setTitle(item.title);
+      setNotes(item.notes ?? '');
+    }
+  }, [item?.id]);
+  if (item === undefined) return null;
+  if (!item || item.deletedAt || !user) {
+    return (
+      <Page>
+        <Header title="Item" back />
+        <EmptyState title="Not found" text="This item was deleted or you cannot see it." />
+      </Page>
+    );
+  }
+  const canEdit = me?.user.role === 'owner' || me?.user.role === 'adult' || (me?.user.role === 'member' && item.ownerId === me.user.id);
+  const due = typeof item.data.dueDate === 'string' ? item.data.dueDate : '';
+  return (
+    <Page>
+      <Header title={item.title} subtitle={`${item.type} · ${VIS[item.visibility] ?? item.visibility}`} back />
+      <Card className="space-y-4">
+        <label className="block">
+          <span className="mb-1 block text-sm text-ink-2">Name</span>
+          <input
+            className={fieldCls}
+            value={title}
+            disabled={!canEdit}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => title.trim() && title !== item.title && void updateItem(user, item.id, { title: title.trim() })}
+          />
+        </label>
+        {item.type !== 'document' && (
+        <label className="block">
+          <span className="mb-1 block text-sm text-ink-2">Due date</span>
+          <input
+            className={fieldCls}
+            type="date"
+            value={due}
+            disabled={!canEdit}
+            onChange={(e) => {
+              const rest = Object.fromEntries(Object.entries(item.data).filter(([k]) => k !== 'dueDate'));
+              void updateItem(user, item.id, { data: e.target.value ? { ...rest, dueDate: e.target.value } : rest });
+            }}
+          />
+        </label>
+        )}
+        {item.type !== 'document' && due && (
+          <RepeatPicker
+            value={(item.data.repeat as Repeat | undefined) ?? null}
+            disabled={!canEdit}
+            onChange={(r) => {
+              const rest = Object.fromEntries(Object.entries(item.data).filter(([k]) => k !== 'repeat'));
+              void updateItem(user, item.id, { data: r ? { ...rest, repeat: { unit: r.unit, n: r.n } } : rest });
+            }}
+          />
+        )}
+        <label className="block">
+          <span className="mb-1 block text-sm text-ink-2">Notes</span>
+          <textarea
+            className={`${fieldCls} min-h-24`}
+            value={notes}
+            disabled={!canEdit}
+            onChange={(e) => setNotes(e.target.value)}
+            onBlur={() => notes !== (item.notes ?? '') && void updateItem(user, item.id, { notes: notes || null })}
+          />
+        </label>
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <RoundCheck checked={item.status === 'done'} label="Done" onChange={(v) => void updateItem(user, item.id, { status: v ? 'done' : 'open' })} />
+            Done
+          </span>
+          <Toggle checked={item.pinned} label="Pin to Today" onChange={(v) => void updateItem(user, item.id, { pinned: v })} />
+        </div>
+      </Card>
+      {item.type !== 'document' && isYmd(item.data.dueDate) && item.status !== 'done' && (
+        <Card className="space-y-3">
+          <h2 className="text-base font-semibold">Reminder</h2>
+          <PrimaryButton onClick={() => void updateItem(user, item.id, completeReminder(item.data, localToday()) as Partial<Item>)}>Mark done</PrimaryButton>
+          <div className="grid grid-cols-2 gap-3">
+            <SecondaryButton onClick={() => void updateItem(user, item.id, { data: snoozeReminder(item.data, localToday(), 1) as Item['data'] })}>Snooze 1 day</SecondaryButton>
+            <SecondaryButton onClick={() => void updateItem(user, item.id, { data: snoozeReminder(item.data, localToday(), 7) as Item['data'] })}>Snooze 1 week</SecondaryButton>
+          </div>
+        </Card>
+      )}
+      {item.type === 'document' && <DocumentSection item={item} user={user} canEdit={canEdit} />}
+      {canEdit && (
+        <SecondaryButton
+          danger
+          onClick={() => {
+            void deleteItem(user, item.id);
+            navigate('/items');
+          }}
+        >
+          Delete this item
+        </SecondaryButton>
+      )}
+    </Page>
+  );
+}

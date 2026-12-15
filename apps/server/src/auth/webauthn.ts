@@ -46,6 +46,9 @@ export function relyingParty(config: Config, req: FastifyRequest): { rpID: strin
     const u = new URL(config.publicUrl);
     return { rpID: u.hostname, origins: [u.origin] };
   }
+  // No PUBLIC_URL: still accept the Tailscale name the browser is actually using, so a missing setting never breaks phone passkeys.
+  const ts = /^https:\/\/([a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net)$/i.exec(origin);
+  if (ts) return { rpID: ts[1]!.toLowerCase(), origins: [origin] };
   return { rpID: 'localhost', origins: [`http://localhost:${config.port}`, 'http://localhost:5173'] };
 }
 

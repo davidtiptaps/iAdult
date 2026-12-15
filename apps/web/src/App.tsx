@@ -1,5 +1,9 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { TabBar } from './components/TabBar';
+import { BottomBar } from './components/ui';
+import { StoreProvider } from './components/StoreProvider';
+import { Docs } from './routes/Docs';
+import { ItemDetail } from './routes/ItemDetail';
+import { NewDocument } from './routes/NewDocument';
 import { AppLock } from './components/AppLock';
 import { useMe, useSetupStatus } from './lib/auth';
 import { Today } from './routes/Today';
@@ -10,11 +14,12 @@ import { Settings } from './routes/Settings';
 import { Setup } from './routes/Setup';
 import { Join } from './routes/Join';
 import { SignIn } from './routes/SignIn';
+import { Gallery } from './routes/Gallery';
 
 const Shell = ({ children, tabs }: { children: React.ReactNode; tabs: boolean }) => (
-  <div className="min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
-    <main className="mx-auto max-w-xl px-4 py-6">{children}</main>
-    {tabs && <TabBar />}
+  <div className="min-h-dvh bg-page pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] text-ink">
+    <main className={tabs ? 'mx-auto max-w-xl' : 'mx-auto max-w-xl px-4 py-6'}>{children}</main>
+    {tabs && <BottomBar />}
   </div>
 );
 
@@ -24,6 +29,7 @@ export function App() {
   const setup = useSetupStatus();
 
   // Public pages work whether or not anyone is signed in.
+  if (import.meta.env.DEV && loc.pathname === '/dev/gallery') return <Gallery />;
   if (loc.pathname === '/setup') return <Shell tabs={false}><Setup /></Shell>;
   if (loc.pathname.startsWith('/join/')) {
     return (
@@ -52,14 +58,20 @@ export function App() {
   return (
     <Shell tabs>
       <AppLock me={me.data}>
+        <StoreProvider userId={me.data.user.id}>
         <Routes>
           <Route path="/" element={<Today />} />
           <Route path="/items" element={<Items />} />
+          <Route path="/items/:type" element={<Items />} />
+          <Route path="/item/:id" element={<ItemDetail />} />
           <Route path="/add" element={<Add />} />
           <Route path="/search" element={<Search />} />
-          <Route path="/settings" element={<Settings />} />
+          <Route path="/docs" element={<Docs />} />
+          <Route path="/docs/new" element={<NewDocument />} />
+          <Route path="/settings" element={<div className="px-4 py-6"><Settings /></div>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </StoreProvider>
       </AppLock>
     </Shell>
   );

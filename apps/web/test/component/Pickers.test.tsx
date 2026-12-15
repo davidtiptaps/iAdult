@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AssigneePicker, VisibilitySheet } from '../../src/components/Pickers';
+import { AssigneePicker, RepeatPicker, VisibilitySheet } from '../../src/components/Pickers';
 import type { Person } from '../../src/lib/types';
 
 const person = (id: string, name: string): Person => ({
@@ -66,3 +66,16 @@ function within_rotation(name: string) {
   const list = screen.getByRole('list', { name: 'Rotation' });
   return Array.from(list.querySelectorAll('label')).find((l) => l.textContent?.includes(name))!.querySelector('input')!;
 }
+
+describe('RepeatPicker', () => {
+  it('offers repeat choices and returns the chosen rule', async () => {
+    const onChange = vi.fn();
+    render(<RepeatPicker value={null} onChange={onChange} />);
+    await userEvent.selectOptions(screen.getByLabelText('Repeat'), 'Every month');
+    expect(onChange).toHaveBeenCalledWith({ unit: 'months', n: 1 });
+    cleanup();
+    render(<RepeatPicker value={{ unit: 'months', n: 1 }} onChange={onChange} />);
+    await userEvent.selectOptions(screen.getByLabelText('Repeat'), "Doesn't repeat");
+    expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+});

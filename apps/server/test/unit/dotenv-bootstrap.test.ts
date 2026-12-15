@@ -66,7 +66,7 @@ describe('bootstrapDataDir', () => {
     const first = bootstrapDataDir(config);
     for (const d of Object.values(dataPaths(dataDir)))
       expect(fs.statSync(d).isDirectory()).toBe(true);
-    expect(first.created).toEqual(['session secret', 'VAPID keys']);
+    expect(first.created).toEqual(['session secret', 'VAPID keys', 'document encryption key']);
     expect(first.sessionSecret).toHaveLength(64);
     expect(Buffer.from(first.vapid.publicKey, 'base64url')).toHaveLength(65);
     const second = bootstrapDataDir(config);

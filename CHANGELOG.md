@@ -4,6 +4,12 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
+- New look: soft, rounded dashboard style with light and dark themes, a floating bottom bar (Today, Items, Add, Search, Docs) and a new app icon.
+- Today screen built from your real reminders: next up, expiring documents, reminder tiles with on/off switches, pins and a household filter.
+- Everything is saved on the phone first and syncs when online, so adding and editing works in airplane mode.
+- Reminders: a notice on the due day, overdue notices (respecting the switch and snooze), Done and Snooze.
+- Documents: upload photos or PDFs, "Needs attention" for expiring documents, expiry reminders at 90 and 30 days, renewal with history, and encrypted sensitive documents that need Face ID or your PIN to open.
+
 - Added four environments (dev, test, staging, prod) with a safety check that stops dev and test from touching real data.
 - Added a repeatable demo-data script and a release script skeleton.
 - The server now serves the app and the API from one address, keeps everything in one data folder, and only listens on this laptop (Tailscale is the way in).

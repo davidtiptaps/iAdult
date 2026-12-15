@@ -1,7 +1,7 @@
 # iAdult - State
 
-**Current:** document 04 (Household & Users) done and merged to main; waiting for 05 – Layout & Backend Functions.
-**Branch:** main (docs 03 and 04 merged). GitHub = backup only.
+**Current:** document 05 – v0.1 slice built and checked on branch `feat/doc-05-layout-backend` (not merged yet). Waiting for the iPhone acceptance run (docs/ACCEPTANCE-V0.1.md), then David chooses the next feature and mockups.
+**Branch:** feat/doc-05-layout-backend (docs 03 and 04 merged into main). GitHub = backup only.
 **Last updated:** 2026-12-15
 
 ## Done
@@ -25,8 +25,12 @@
   - Existing dev items were kept: the first Owner adopts the old demo household and user.
   - Details and the privacy statement: docs/HOUSEHOLD-AND-PRIVACY.md.
 
+- Doc 05 (v0.1 slice): design tokens + light/dark theme + 21 components (/dev/gallery in dev); floating bottom bar shell; Dexie local store + sync client; POST /sync/push, GET /sync/pull (field-level last-write-wins, real HLC, idempotent, same visibility rules); items list/detail/add on the local store; reminder rules in shared (`reminders.ts`), due-today notices each minute, overdue respects switch-off and snooze; Today dashboard from real data; documents vault (upload, encryption of sensitive files with keys/files.key, Needs attention, renewal, expiry notices at 90/30 days, unlock sheet); custom service worker (push + offline shell); icon + manifest (`node scripts/make-icons.mjs`). Server 74 integration + 71 unit, shared 40, web 16, e2e 9.
+  - Not built yet (doc 05 later steps): custom fields (4.5), vehicle detail (4.2), chores (4.4), Add sheet (4.6), global Search (4.7), full Settings extras (4.8), export/import, daily digest and escalation, usage-based reminders, scan-to-one-PDF merge, server thumbnails, per-file "keep offline". Mockups exist for Today, Vehicle, Documents, Chores, Custom fields (PDF in docs/mockups).
+
 ## Next 5 tasks
-1. Receive 05 – Layout & Backend Functions (documents, search, sync endpoint: apply the same visibility rules, private files return 404; encrypt sensitive documents at rest; wire the real HLC).
+1. iPhone acceptance run for v0.1 (docs/ACCEPTANCE-V0.1.md: needs `tailscale serve`), then merge doc 05 to main on David's OK.
+2. David picks the next doc 05 feature (vehicles, chores, custom fields, Add sheet, Search, Settings) and approves its mockup.
 3. Later: run `tailscale serve --bg 8787` and the phone check when David is ready; test Docker files on a machine with Docker.
 4. Backlog items S1-S7.
 
@@ -36,11 +40,11 @@
 ## Known issues
 - Dockerfile and compose.yaml have never been built (no Docker daemon). Browser preview pane cannot register service workers (real Chromium can).
 - Logs rotate per server start (14 daily files kept), not at midnight while running.
-- Doctor cannot check database-to-file references until documents exist (doc 05).
-- updatedAt is ISO for now; HLC comes with sync (backlog D2).
+- Item updatedAt stays ISO (server time, used as the pull cursor); the hybrid logical clock is kept per field in `field_clocks`.
+- Deleted files are not cleaned up yet (no delete endpoint); expiry and overdue notices respect quiet hours but are not re-sent after them.
+- iPhone push ignores notification action buttons (tap opens the item instead).
 - Passkey registration needs https or localhost; the preview pane cannot do passkeys (use the dev-only skip button with a PIN). Push to phones untested on real devices (needs tailscale serve).
-- Sensitive-document encryption and the 'fresh unlock' gate need documents (doc 05); the unlock window (60 s) and flag exist now.
 - Setup/PIN attempt counters live in memory (restart clears them).
-- Visual screenshot tests wait for mockups (doc 05).
+- Mockups arrived as a PDF; visual screenshot tests are still to do.
 - Named agents (builder/tester/reviewer) load only in a new session; workers run as general-purpose on Sonnet.
 - Dev servers may be left running on 8787/5173 for the Browser preview.

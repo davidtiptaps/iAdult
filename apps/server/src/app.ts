@@ -17,6 +17,10 @@ import { runHousekeeping } from './services/housekeeping.js';
 import type { PushSender } from './services/notifications.js';
 import { createWebPushSender } from './services/webpush.js';
 import { itemRoutes } from './routes/items.js';
+import { syncRoutes } from './routes/sync.js';
+import { fileRoutes } from './routes/files.js';
+import { reminderActionRoutes } from './routes/reminder-actions.js';
+import { evaluateRules } from './services/reminders.js';
 import { startScheduler, type SchedulerState } from './scheduler.js';
 import { API_VERSION, readVersion } from './version.js';
 
@@ -131,6 +135,13 @@ export function buildApp({
   const svc = new AuthService(db, config, clock, push ?? (config.vapid ? createWebPushSender(config.vapid) : undefined));
   app.decorateRequest('auth', null);
   if (scheduler) {
+    const ruleTimer = setInterval(() => {
+      void evaluateRules(svc, clock.now()).catch((err: unknown) => app.log.error({ err }, 'Reminder check failed'));
+    }, 60_000);
+    ruleTimer.unref();
+    app.addHook('onClose', () => {
+      clearInterval(ruleTimer);
+    });
     const timer = setInterval(() => {
       void runHousekeeping(svc).catch((err: unknown) => app.log.error({ err }, 'Housekeeping failed'));
     }, 10 * 60_000);
@@ -150,6 +161,9 @@ export function buildApp({
       inviteRoutes(api, svc);
       deviceRoutes(api, svc);
       itemRoutes(api, svc, config, clock);
+      syncRoutes(api, svc, clock);
+      fileRoutes(api, svc, config, clock);
+      reminderActionRoutes(api, svc, clock);
       done();
     },
     { prefix: '/api' },
