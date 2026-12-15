@@ -1,63 +1,86 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../lib/api';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Plus } from 'lucide-react';
+import type { Item } from '@iadult/shared';
 import { useMe, usePeople } from '../lib/auth';
-import type { ItemDto } from '../lib/types';
-import { Avatar, card, muted } from '../components/Avatar';
+import { useItems } from '../lib/store/hooks';
+import { updateItem } from '../lib/store/writes';
+import { useLocalUser } from '../lib/store/localUser';
+import { Avatar, Card, EmptyState, Header, IconButton, ListRow, Page, RoundCheck, Tabs } from '../components/ui';
 
-export function ItemList({ filterPersonId }: { filterPersonId?: string | null }) {
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export function itemSubtitle(i: Item, editorName?: string): string {
+  const bits: string[] = [cap(i.type)];
+  if (i.visibility === 'private') bits.push('Only me');
+  if (i.visibility === 'shared') bits.push('Shared');
+  if (i.rotation) bits.push('Weekly rotation');
+  if (typeof i.data.dueDate === 'string') bits.push(`due ${i.data.dueDate}`);
+  if (editorName) bits.push(`edited by ${editorName}`);
+  return bits.join(' · ');
+}
+
+/** The list of items, read from the on-device store so it works offline. */
+export function ItemList({ filterPersonId, type }: { filterPersonId?: string | null; type?: string }) {
   const me = useMe().data;
   const people = usePeople().data ?? [];
-  const qc = useQueryClient();
-  const items = useQuery({ queryKey: ['items'], queryFn: () => api<ItemDto[]>('GET', '/items') });
-  const complete = useMutation({
-    mutationFn: (v: { id: string; done: boolean }) => api('POST', `/items/${v.id}/complete`, { done: v.done }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['items'] }),
-  });
+  const user = useLocalUser();
+  const navigate = useNavigate();
+  const items = useItems(type);
   const byId = new Map(people.map((p) => [p.id, p]));
-  const rows = (items.data ?? []).filter((i) => !filterPersonId || i.assigneeId === filterPersonId);
-  if (items.isPending) return <p>Loading…</p>;
-  if (!rows.length) return <p className={`mt-2 ${muted}`}>Nothing here yet.</p>;
+  if (!items) return null;
+  const rows = items.filter((i) => !filterPersonId || i.assigneeId === filterPersonId);
+  if (!rows.length) return <EmptyState title="Nothing here yet" text="Tap the orange plus to add something." />;
   return (
-    <ul className="mt-3 space-y-2">
-      {rows.map((i) => {
-        const who = i.assigneeId ? byId.get(i.assigneeId) : undefined;
-        const editor = i.editedBy && i.editedBy !== me?.user.id ? byId.get(i.editedBy) : undefined;
-        const canComplete = me && me.user.role !== 'viewer' && (me.user.role !== 'member' || i.assigneeId === me.user.id);
-        return (
-          <li key={i.id} className={`${card} flex items-center gap-3`}>
-            {canComplete && i.assigneeId && (
-              <input
-                type="checkbox"
-                className="h-6 w-6"
-                aria-label={`Done: ${i.title}`}
-                checked={i.status === 'done'}
-                onChange={(e) => complete.mutate({ id: i.id, done: e.target.checked })}
-              />
-            )}
-            <div className="min-w-0 flex-1">
-              <p className={`font-medium ${i.status === 'done' ? 'line-through' : ''}`}>{i.title}</p>
-              <p className={`text-sm ${muted}`}>
-                {i.type}
-                {i.visibility === 'private' && ' · Only me'}
-                {i.visibility === 'shared' && ' · Shared'}
-                {i.rotation && ' · Weekly rotation'}
-                {typeof i.data.dueDate === 'string' && ` · due ${i.data.dueDate}`}
-                {editor && ` · edited by ${editor.name}`}
-              </p>
-            </div>
-            {who && <Avatar person={who} size={32} />}
-          </li>
-        );
-      })}
-    </ul>
+    <Card>
+      <ul>
+        {rows.map((i) => {
+          const who = i.assigneeId ? byId.get(i.assigneeId) : undefined;
+          const editor = i.editedBy && i.editedBy !== me?.user.id ? byId.get(i.editedBy) : undefined;
+          const canComplete = !!me && me.user.role !== 'viewer' && (me.user.role !== 'member' || i.assigneeId === me.user.id);
+          return (
+            <ListRow
+              key={i.id}
+              title={i.title}
+              subtitle={itemSubtitle(i, editor?.name)}
+              done={i.status === 'done'}
+              onClick={() => navigate(`/item/${i.id}`)}
+              leading={
+                canComplete && i.assigneeId && user ? (
+                  <RoundCheck
+                    checked={i.status === 'done'}
+                    label={`Done: ${i.title}`}
+                    onChange={(v) => void updateItem(user, i.id, { status: v ? 'done' : 'open' })}
+                  />
+                ) : undefined
+              }
+              trailing={who ? <Avatar initials={who.initials} color={who.color} name={who.name} /> : undefined}
+            />
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
 
 export function Items() {
+  const { type } = useParams();
+  const navigate = useNavigate();
+  const all = useItems();
+  const types = [...new Set((all ?? []).map((i) => i.type))].sort();
+  const tabs = ['All', ...types.map(cap)];
   return (
-    <section>
-      <h1 className="text-2xl font-semibold">Items</h1>
-      <ItemList />
-    </section>
+    <Page>
+      <Header title="Items" subtitle={all ? `${all.length} in your household` : undefined} action={<IconButton icon={Plus} label="Add" to="/add" />} />
+      <Tabs
+        label="Item types"
+        tabs={tabs}
+        value={type ? cap(type) : 'All'}
+        onChange={(t) => navigate(t === 'All' ? '/items' : `/items/${t.toLowerCase()}`)}
+      />
+      <ItemList type={type} />
+      <p className="text-sm text-ink-2">
+        <Link to="/add" className="underline">Add something</Link>
+      </p>
+    </Page>
   );
 }

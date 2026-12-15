@@ -4,6 +4,7 @@ import { BottomBar, IconButton, SyncIndicator } from './components/ui';
 import { StoreProvider } from './components/StoreProvider';
 import { useSyncState } from './lib/store/hooks';
 import { Docs } from './routes/Docs';
+import { ItemDetail } from './routes/ItemDetail';
 import { AppLock } from './components/AppLock';
 import { useMe, useSetupStatus } from './lib/auth';
 import { Today } from './routes/Today';
@@ -73,6 +74,8 @@ export function App() {
         <Routes>
           <Route path="/" element={<Today />} />
           <Route path="/items" element={<Items />} />
+          <Route path="/items/:type" element={<Items />} />
+          <Route path="/item/:id" element={<ItemDetail />} />
           <Route path="/add" element={<Add />} />
           <Route path="/search" element={<Search />} />
           <Route path="/docs" element={<Docs />} />

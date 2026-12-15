@@ -490,3 +490,41 @@ export function SyncIndicator({ state }: { state: 'synced' | 'syncing' | 'offlin
     </span>
   );
 }
+
+export const fieldCls =
+  'min-h-11 w-full rounded-2xl border border-line bg-page px-4 py-2 text-base text-ink placeholder:text-ink-2';
+
+export function PrimaryButton({
+  children,
+  onClick,
+  type = 'button',
+  disabled,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  type?: 'button' | 'submit';
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-6 text-base font-semibold text-on-accent disabled:opacity-50"
+    >
+      {children}
+    </button>
+  );
+}
+
+export function SecondaryButton({ children, onClick, danger }: { children: ReactNode; onClick?: () => void; danger?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex min-h-11 w-full items-center justify-center rounded-full border border-line bg-card px-6 text-base font-medium ${danger ? 'text-danger' : 'text-ink'}`}
+    >
+      {children}
+    </button>
+  );
+}

@@ -2,14 +2,33 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './api';
 import type { Household, Me, Person } from './types';
 
+const ME_CACHE = 'iadult.me';
+
+function cachedMe(): Me | null {
+  try {
+    const raw = localStorage.getItem(ME_CACHE);
+    return raw ? (JSON.parse(raw) as Me) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function useMe() {
   return useQuery({
     queryKey: ['me'],
     queryFn: async (): Promise<Me | null> => {
       try {
-        return await api<Me>('GET', '/me');
+        const me = await api<Me>('GET', '/me');
+        localStorage.setItem(ME_CACHE, JSON.stringify(me));
+        return me;
       } catch (e) {
-        if (e instanceof ApiError && e.status === 401) return null;
+        if (e instanceof ApiError && e.status === 401) {
+          localStorage.removeItem(ME_CACHE);
+          return null;
+        }
+        // No network: stay signed in on this phone with the last known profile so the app works offline.
+        const cached = cachedMe();
+        if (!(e instanceof ApiError) && cached) return cached;
         throw e;
       }
     },
