@@ -15,6 +15,13 @@
       "when": 1797333829598,
       "tag": "0001_lowly_rage",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797336610497,
+      "tag": "0002_slimy_ghost_rider",
+      "breakpoints": true
     }
   ]
 }

@@ -68,6 +68,8 @@ export const items = sqliteTable(
     rotation: text('rotation', { mode: 'json' }).$type<{ userIds: string[] } | null>(),
     /** Last editor, for the small "edited by X" note. */
     editedBy: text('edited_by'),
+    /** Per-field hybrid logical clock of the last accepted write (field-level last-write-wins). */
+    fieldClocks: text('field_clocks', { mode: 'json' }).$type<Record<string, string>>().notNull().default({}),
   },
   (t) => [index('items_household_type_idx').on(t.householdId, t.type)],
 );
@@ -198,5 +200,14 @@ export const accessTombstones = sqliteTable('access_tombstones', {
   id: text('id').primaryKey(),
   itemId: text('item_id').notNull(),
   userId: text('user_id').notNull(),
+  at: text('at').notNull(),
+});
+
+/** Mutations the server has already handled, so a retried push is harmless. */
+export const syncMutations = sqliteTable('sync_mutations', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  status: text('status').notNull(),
+  reason: text('reason'),
   at: text('at').notNull(),
 });

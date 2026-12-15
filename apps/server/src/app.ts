@@ -17,6 +17,7 @@ import { runHousekeeping } from './services/housekeeping.js';
 import type { PushSender } from './services/notifications.js';
 import { createWebPushSender } from './services/webpush.js';
 import { itemRoutes } from './routes/items.js';
+import { syncRoutes } from './routes/sync.js';
 import { startScheduler, type SchedulerState } from './scheduler.js';
 import { API_VERSION, readVersion } from './version.js';
 
@@ -150,6 +151,7 @@ export function buildApp({
       inviteRoutes(api, svc);
       deviceRoutes(api, svc);
       itemRoutes(api, svc, config, clock);
+      syncRoutes(api, svc, clock);
       done();
     },
     { prefix: '/api' },
