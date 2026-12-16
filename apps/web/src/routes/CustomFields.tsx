@@ -7,7 +7,7 @@ import { useMe } from '../lib/auth';
 import { useLocalUser } from '../lib/store/localUser';
 import { useFieldDefs } from '../lib/store/fieldDefs';
 import { createItem, deleteItem, updateItem } from '../lib/store/writes';
-import { Card, Chip, ConfirmSheet, EmptyState, fieldCls, Header, ListRow, Page, PrimaryButton, SecondaryButton, Tabs } from '../components/ui';
+import { Card, Chip, ConfirmSheet, EmptyState, fieldCls, Header, ListRow, Page, PrimaryButton, Tabs } from '../components/ui';
 
 const ENTITIES: Record<string, string> = { vehicle: 'Vehicle', document: 'Document', chore: 'Chore', bill: 'Bill', reminder: 'Reminder' };
 const LEAD_DAYS = [7, 14, 30, 60];
