@@ -11,7 +11,7 @@ import { DocumentSection } from './DocumentSection';
 import { ThingDetail } from './ThingDetail';
 import { VehicleDetail } from './VehicleDetail';
 import { CustomFieldsCard } from '../components/CustomFieldsCard';
-import { Card, EmptyState, fieldCls, Header, Page, PrimaryButton, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
+import { Card, ConfirmSheet, EmptyState, fieldCls, Header, Page, PrimaryButton, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
 
 const VIS: Record<string, string> = { household: 'Everyone in the household', private: 'Only me', shared: 'People I chose' };
 
@@ -23,6 +23,7 @@ export function ItemDetail() {
   const item = useItem(id);
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => {
     if (item) {
       setTitle(item.title);
@@ -112,16 +113,22 @@ export function ItemDetail() {
       {item.type === 'document' && <DocumentSection item={item} user={user} canEdit={canEdit} />}
       <CustomFieldsCard item={item} user={user} canEdit={canEdit} />
       {canEdit && (
-        <SecondaryButton
-          danger
-          onClick={() => {
-            void deleteItem(user, item.id);
-            navigate('/items');
-          }}
-        >
+        <SecondaryButton danger onClick={() => setConfirmDelete(true)}>
           Delete this item
         </SecondaryButton>
       )}
+      <ConfirmSheet
+        open={confirmDelete}
+        title="Delete this item?"
+        text={`"${item.title}" will be removed for everyone in the household.`}
+        confirmLabel="Delete item"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          void deleteItem(user, item.id);
+          navigate('/items');
+        }}
+      />
     </Page>
   );
 }

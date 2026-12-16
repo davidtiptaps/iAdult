@@ -11,7 +11,7 @@ import { createItem, deleteItem, updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
 import { localToday } from './Today';
 import { RepeatPicker } from '../components/Pickers';
-import { Avatar, Card, DarkCard, EmptyState, fieldCls, Header, HeroCard, ListRow, Page, PrimaryButton, ProgressBar, RoundCheck, SecondaryButton, Sheet, Tabs } from '../components/ui';
+import { Avatar, Card, ConfirmSheet, DarkCard, EmptyState, fieldCls, Header, HeroCard, ListRow, Page, PrimaryButton, ProgressBar, RoundCheck, SecondaryButton, Sheet, Tabs } from '../components/ui';
 
 const ALL = 'All';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -28,6 +28,7 @@ export function Chores() {
   const [form, setForm] = useState(blank);
   const [editId, setEditId] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const roomItems = useItems(ROOM_LIST_TYPE);
   const [repeat, setRepeat] = useState<Repeat | null>(null);
   const [toast, setToast] = useState<{ itemId: string; completionId: string } | null>(null);
@@ -233,10 +234,18 @@ export function Chores() {
           )}
           <PrimaryButton onClick={() => void addChore()} disabled={!form.title.trim()}>Save chore</PrimaryButton>
           {editId && (
-            <SecondaryButton danger onClick={() => { if (user) void deleteItem(user, editId); setAdding(false); setEditId(null); }}>Delete chore</SecondaryButton>
+            <SecondaryButton danger onClick={() => setConfirmDelete(true)}>Delete chore</SecondaryButton>
           )}
         </div>
       </Sheet>
+      <ConfirmSheet
+        open={confirmDelete}
+        title="Delete this chore?"
+        text="It will be removed for everyone in the household."
+        confirmLabel="Delete chore"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => { setConfirmDelete(false); if (user && editId) void deleteItem(user, editId); setAdding(false); setEditId(null); }}
+      />
 
       <Sheet open={managing} title="Manage rooms" onClose={() => setManaging(false)}>
         <ul className="space-y-2">

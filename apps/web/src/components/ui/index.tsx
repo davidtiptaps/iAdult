@@ -423,6 +423,35 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
   );
 }
 
+/** Styled "are you sure?" prompt used before every delete (never the browser confirm()). */
+export function ConfirmSheet({
+  open,
+  title,
+  text,
+  confirmLabel = 'Delete',
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  title: string;
+  text?: string;
+  confirmLabel?: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="relative z-40">
+      <Sheet open={open} title={title} onClose={onCancel}>
+        <div role="alertdialog" aria-label="Confirm delete" className="space-y-3">
+          {text && <p className="text-sm text-ink-2">{text}</p>}
+          <SecondaryButton danger onClick={onConfirm}>{confirmLabel}</SecondaryButton>
+          <SecondaryButton onClick={onCancel}>Keep it</SecondaryButton>
+        </div>
+      </Sheet>
+    </div>
+  );
+}
+
 export function FieldRow({ label, type, handle }: { label: string; type: string; handle?: ReactNode }) {
   return (
     <ListRow title={label} leading={handle} trailing={<Chip>{type}</Chip>} />
