@@ -20,10 +20,14 @@ import { SignIn } from './routes/SignIn';
 import { Gallery } from './routes/Gallery';
 import { UpdateBanner } from './components/UpdateBanner';
 
+// The shell fills the real viewport (fixed inset-0): the page scrolls inside it and the tab bar
+// sits in normal flow at the bottom, so it can never float above the home indicator.
 const Shell = ({ children, tabs }: { children: React.ReactNode; tabs: boolean }) => (
-  <div className="min-h-dvh bg-page pb-[calc(6rem+env(safe-area-inset-bottom))] text-ink">
+  <div className="fixed inset-0 flex flex-col bg-page text-ink">
     <UpdateBanner />
-    <main className={tabs ? 'mx-auto max-w-xl' : 'mx-auto max-w-xl px-4 pb-6 pt-[calc(1.5rem+env(safe-area-inset-top))]'}>{children}</main>
+    <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${tabs ? 'pb-6' : 'pb-[env(safe-area-inset-bottom)]'}`}>
+      <main className={tabs ? 'mx-auto max-w-xl' : 'mx-auto max-w-xl px-4 pb-6 pt-[calc(1.5rem+env(safe-area-inset-top))]'}>{children}</main>
+    </div>
     {tabs && <BottomBar />}
   </div>
 );

@@ -20,7 +20,7 @@ const ICON = { strokeWidth: 1.8 } as const;
 
 export function Page({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-4 px-page pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))]">
+    <div className="mx-auto flex max-w-xl flex-col gap-4 px-page pb-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">
       {children}
     </div>
   );
@@ -363,7 +363,7 @@ const BAR_TABS: { to: string; label: string; icon: LucideIcon; end?: boolean }[]
 
 export function BottomBar() {
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-page/90 px-4 pt-1.5 pb-[calc(0.25rem+env(safe-area-inset-bottom))] backdrop-blur-xl">
+    <nav aria-label="Main" className="relative z-20 shrink-0 border-t border-line bg-page/90 px-4 pt-1.5 pb-[calc(0.25rem+env(safe-area-inset-bottom))] backdrop-blur-xl">
       <ul className="mx-auto flex max-w-xl items-center justify-between">
         {BAR_TABS.map(({ to, label, icon: Icon, end }) => (
           <li key={to}>
