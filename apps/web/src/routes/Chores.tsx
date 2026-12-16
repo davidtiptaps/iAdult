@@ -182,6 +182,7 @@ export function Chores() {
         canEdit && (
           <Card className="space-y-2">
             <h2 className="text-lg font-semibold">Seasonal checklist</h2>
+            <p className="text-sm text-ink-2">Pick a ready-made to-do list to tick off.</p>
             <div className="flex flex-wrap gap-2">
               {Object.entries(CHECKLIST_TEMPLATES).map(([id, t]) => (
                 <SecondaryButton
@@ -191,7 +192,7 @@ export function Chores() {
                     if (c && user) void createItem(user, { type: 'checklist', title: c.title, status: 'open', data: c.data as Item['data'] });
                   }}
                 >
-                  Start {t.name}
+                  {t.name}
                 </SecondaryButton>
               ))}
             </div>
