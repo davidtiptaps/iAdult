@@ -6,7 +6,7 @@ export const QUICK_TYPES = ['reminder', 'document', 'chore', 'bill', 'note', 'th
 export type QuickType = (typeof QUICK_TYPES)[number];
 
 export const QUICK_LABELS: Record<QuickType, string> = {
-  reminder: 'Reminder', document: 'Document', chore: 'Chore', thing: 'Car or thing', vehiclelog: 'Vehicle log', bill: 'Bill', note: 'Note', template: 'From template',
+  reminder: 'Reminder', document: 'Document', chore: 'Chore', thing: 'Car or thing', vehiclelog: 'Vehicle log', bill: 'Bill', note: 'Note', template: 'Checklist',
 };
 
 export interface Defaults { repeat: Repeat | null; dueDate: string | null; everyMiles: number | null }

@@ -460,7 +460,6 @@ export function Settings() {
                 {(me.user.role === 'owner' || me.user.role === 'adult') && (
                   <li><Link className="flex min-h-[44px] items-center justify-between font-medium" to="/custom-fields">Custom fields <span aria-hidden>›</span></Link></li>
                 )}
-                <li><Link className="flex min-h-[44px] items-center justify-between font-medium" to="/add">Checklist templates <span aria-hidden>›</span></Link></li>
               </ul>
             </Section>
           </Group>

@@ -127,7 +127,7 @@ export function Add() {
     if (!user) return;
     const t = cloneChecklistTemplate(id, () => crypto.randomUUID());
     if (!t) return;
-    await createItem(user, { type: 'chore', title: t.title, status: 'open', data: t.data as Item['data'], ...vis });
+    await createItem(user, { type: 'checklist', title: t.title, status: 'open', data: t.data as Item['data'], ...vis });
     done('/chores');
   };
 
@@ -154,6 +154,8 @@ export function Add() {
           </div>
         )}
         {kind === 'template' && (
+          <div className="space-y-3">
+            <p className="text-ink-2">Pick a ready-made to-do list. You tick the steps off on the Chores page.</p>
           <ul className="space-y-2">
             {Object.entries(CHECKLIST_TEMPLATES).map(([id, t]) => (
               <li key={id}>
@@ -161,6 +163,7 @@ export function Add() {
               </li>
             ))}
           </ul>
+          </div>
         )}
         {kind === 'thing' && user && <ThingForm user={user} onSaved={(v) => done(`/item/${v.id}`)} />}
         {kind === 'vehiclelog' && !vehicles.length && (
