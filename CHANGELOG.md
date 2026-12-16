@@ -4,6 +4,7 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
+- 2.1.4: every delete (item, chore, custom field) now asks "Are you sure?" in a sheet that matches the app, with Delete and Keep it buttons.
 - 2.1.3: templates made simple. "From template" on the Add sheet is now "Checklist" (pick Winter prep, Spring cleaning or Moving, with a one-line explanation) and those lists now show up on the Chores page. Removed the confusing "Checklist templates" shortcut in Settings and the "Templates" box on Custom fields.
 - 2.1.2: on a car's page you can now tap Edit on a maintenance item to change when it was last done and the miles, and tap a service history line to change its date, miles, cost and notes.
 - 2.1.1: fixes opening the app when the laptop server is off (it now opens signed in from what the phone remembers, instead of the sign-in page with no people), shows "Can't reach iAdult" instead of a broken sign-in, and reconnects by itself when the server is back.

@@ -7,7 +7,7 @@ import { useMe } from '../lib/auth';
 import { useLocalUser } from '../lib/store/localUser';
 import { useFieldDefs } from '../lib/store/fieldDefs';
 import { createItem, deleteItem, updateItem } from '../lib/store/writes';
-import { Card, Chip, EmptyState, fieldCls, Header, ListRow, Page, PrimaryButton, SecondaryButton, Tabs } from '../components/ui';
+import { Card, Chip, ConfirmSheet, EmptyState, fieldCls, Header, ListRow, Page, PrimaryButton, SecondaryButton, Tabs } from '../components/ui';
 
 const ENTITIES: Record<string, string> = { vehicle: 'Vehicle', document: 'Document', chore: 'Chore', bill: 'Bill', reminder: 'Reminder' };
 const LEAD_DAYS = [7, 14, 30, 60];
@@ -81,16 +81,15 @@ export function CustomFields() {
             ))}
           </ul>
         )}
-        {confirmId && (
-          <div role="alertdialog" aria-label="Confirm delete" className="mt-3 space-y-2 border-t border-line pt-3">
-            <p className="text-sm">Delete this field? Values saved on items stop showing.</p>
-            <div className="flex gap-2">
-              <SecondaryButton danger onClick={() => { void deleteItem(user, confirmId); setConfirmId(null); }}>Delete field</SecondaryButton>
-              <SecondaryButton onClick={() => setConfirmId(null)}>Keep it</SecondaryButton>
-            </div>
-          </div>
-        )}
       </Card>
+      <ConfirmSheet
+        open={!!confirmId}
+        title="Delete this field?"
+        text="Values saved on items stop showing."
+        confirmLabel="Delete field"
+        onCancel={() => setConfirmId(null)}
+        onConfirm={() => { if (confirmId) void deleteItem(user, confirmId); setConfirmId(null); }}
+      />
       <Card className="space-y-3">
         <h2 className="text-base font-semibold">New field</h2>
         <input className={fieldCls} aria-label="Field name" placeholder="Field name" value={label} onChange={(e) => setLabel(e.target.value)} />

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { BottomBar, ProgressBar, Tabs, Toggle } from '../../src/components/ui';
+import { BottomBar, ConfirmSheet, ProgressBar, Tabs, Toggle } from '../../src/components/ui';
 
 afterEach(cleanup);
 
@@ -34,5 +34,18 @@ describe('ui components', () => {
     for (const n of ['Today', 'Items', 'Add', 'Search', 'Docs']) {
       expect(screen.getByRole('link', { name: n })).toBeInTheDocument();
     }
+  });
+  it('ConfirmSheet asks first, then confirms or cancels', async () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    const { rerender } = render(<ConfirmSheet open={false} title="Delete it?" onConfirm={onConfirm} onCancel={onCancel} />);
+    expect(screen.queryByText('Delete it?')).toBeNull();
+    rerender(<ConfirmSheet open title="Delete it?" confirmLabel="Delete thing" onConfirm={onConfirm} onCancel={onCancel} />);
+    expect(screen.getByText('Delete it?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(onCancel).toHaveBeenCalled();
+    expect(onConfirm).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete thing' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
   });
 });
