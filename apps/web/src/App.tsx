@@ -45,7 +45,7 @@ export function App() {
       </Shell>
     );
   }
-  if (me.isPending || setup.isPending) return <Shell tabs={false}><p>Loading…</p></Shell>;
+  if (me.isPending || (!me.data && setup.isPending)) return <Shell tabs={false}><p>Loading…</p></Shell>;
   if (!me.data && me.isError) {
     // Not a sign-out: the server could not be reached (and nothing is remembered on this device yet).
     return (

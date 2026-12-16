@@ -13,13 +13,19 @@ function cachedMe(): Me | null {
   }
 }
 
+let lastMeFailed = false;
+
 export function useMe() {
   return useQuery({
+    // Show the remembered profile at once; the real answer is fetched in the background.
+    initialData: cachedMe() ?? undefined,
+    initialDataUpdatedAt: 0,
     queryKey: ['me'],
     queryFn: async (): Promise<Me | null> => {
       try {
         const me = await api<Me>('GET', '/me');
         localStorage.setItem(ME_CACHE, JSON.stringify(me));
+        lastMeFailed = false;
         return me;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) {
@@ -30,7 +36,10 @@ export function useMe() {
         // Stay signed in on this phone with the last known profile so the app opens and works offline.
         const cached = cachedMe();
         const unreachable = !(e instanceof ApiError) || e.status >= 500;
-        if (unreachable && cached) return cached;
+        if (unreachable && cached) {
+          lastMeFailed = true;
+          return cached;
+        }
         throw e;
       }
     },
@@ -39,7 +48,7 @@ export function useMe() {
     // When the server comes back, pick up again without a manual reload.
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    refetchInterval: (q) => (q.state.error ? 5_000 : false),
+    refetchInterval: (q) => (q.state.error ? 5_000 : lastMeFailed ? 15_000 : false),
   });
 }
 
