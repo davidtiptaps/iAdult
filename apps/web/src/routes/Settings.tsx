@@ -9,6 +9,7 @@ import { createPasskey, friendlyPasskeyError, passkeysSupported } from '../lib/p
 import { AVATAR_COLORS, ROLE_LABEL, type Person, type Prefs, type Role } from '../lib/types';
 import { Avatar, btnDanger, btnPrimary, btnSecondary, card, inputCls, muted } from '../components/Avatar';
 import { ColorPicker } from './Setup';
+import { ConfirmSheet } from '../components/ui';
 import { getTheme, setTheme, type ThemeChoice } from '../lib/theme';
 import { APP_VERSION, applyUpdate, checkForUpdate, useUpdateState } from '../lib/update';
 
@@ -120,6 +121,7 @@ function Profile({ part }: { part: ProfilePart }) {
   const [msg, setMsg] = useState('');
   const [pin, setPin] = useState('');
   const [curPin, setCurPin] = useState('');
+  const [confirmOut, setConfirmOut] = useState<null | { id?: string; thisDevice: boolean }>(null);
   const prefs = useQuery({ queryKey: ['prefs'], queryFn: () => api<Prefs>('GET', '/me/prefs') });
   const devices = useQuery({
     queryKey: ['my-devices'],
@@ -253,7 +255,7 @@ function Profile({ part }: { part: ProfilePart }) {
                 {d.label} {d.thisDevice && <strong>(This device)</strong>}
                 <span className={`block text-sm ${muted}`}>Last seen {when(d.lastSeenAt)}</span>
               </span>
-              <button className={btnSecondary} onClick={() => signOutDevice.mutate(d.id, { onSuccess: () => { if (d.thisDevice) void reset(); } })}>Sign out</button>
+              <button className={btnSecondary} onClick={() => setConfirmOut({ id: d.id, thisDevice: d.thisDevice })}>Sign out</button>
             </li>
           ))}
         </ul>
@@ -269,9 +271,23 @@ function Profile({ part }: { part: ProfilePart }) {
     <>
       {signinSec}
       {devicesSec}
-      <button className={btnSecondary} onClick={() => void api('POST', '/auth/logout', {}).then(() => reset())}>
+      <button className={btnSecondary} onClick={() => setConfirmOut({ thisDevice: true })}>
         Sign out of this device
       </button>
+      <ConfirmSheet
+        open={!!confirmOut}
+        title="Sign out?"
+        text={confirmOut?.id && !confirmOut.thisDevice ? 'That device will need to sign in again.' : 'You will need to sign in again on this device.'}
+        confirmLabel="Sign out"
+        onCancel={() => setConfirmOut(null)}
+        onConfirm={() => {
+          const c = confirmOut;
+          setConfirmOut(null);
+          if (!c) return;
+          if (c.id) signOutDevice.mutate(c.id, { onSuccess: () => { if (c.thisDevice) void reset(); } });
+          else void api('POST', '/auth/logout', {}).then(() => reset());
+        }}
+      />
     </>
   );
 }
@@ -287,6 +303,7 @@ function Members() {
   const [irole, setIrole] = useState<Exclude<Role, 'owner'>>('adult');
   const [created, setCreated] = useState<{ url: string; qrSvg: string } | null>(null);
   const [edit, setEdit] = useState<Person | null>(null);
+  const [revokeId, setRevokeId] = useState<string | null>(null);
   const invites = useQuery({
     queryKey: ['invites'],
     enabled: isOwner,
@@ -363,13 +380,22 @@ function Members() {
               {invites.data.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-3">
                   <span>{i.name} ({i.role}) <span className="rounded-full bg-warn-chip px-2 text-on-warn-chip">{i.status === 'pending' ? 'Pending' : i.status}</span></span>
-                  {i.status === 'pending' && <button className={btnSecondary} onClick={() => revoke.mutate(i.id)}>Revoke</button>}
+                  {i.status === 'pending' && <button className={btnSecondary} onClick={() => setRevokeId(i.id)}>Revoke</button>}
                 </li>
               ))}
             </ul>
           </div>
         )}
       </Section>
+
+      <ConfirmSheet
+        open={!!revokeId}
+        title="Revoke this invite?"
+        text="The link stops working."
+        confirmLabel="Revoke invite"
+        onCancel={() => setRevokeId(null)}
+        onConfirm={() => { if (revokeId) revoke.mutate(revokeId); setRevokeId(null); }}
+      />
 
       {inviting && (
         <div role="dialog" aria-modal="true" aria-label="Invite person" className="fixed inset-0 z-20 flex items-end bg-black/40">
