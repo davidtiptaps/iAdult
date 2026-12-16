@@ -26,3 +26,4 @@ Plain-language notes for each release.
 - Added automatic nightly backups with checksums, a restore command that refuses unsafe restores, and a doctor check.
 - Added Windows scripts (verify, optional auto-start), Linux service and Docker files, and setup, backup, Tailscale and migration guides.
 - Fixed the Start iAdult Server window when pnpm is not installed.
+- 2.1.4: the app now opens instantly from what the phone remembers when the server is off, instead of waiting; it gives up on the server after 5 seconds and keeps trying again in the background.

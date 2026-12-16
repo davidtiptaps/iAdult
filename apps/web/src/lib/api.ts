@@ -3,6 +3,9 @@ const API_VERSION = 1;
 const API_VERSION_HEADER = 'x-api-version';
 
 /** fetch for the iAdult API: always tells the server which API version this build speaks. */
+/** How long a normal API call waits before giving up, so a switched-off server never leaves the app hanging. */
+export const API_TIMEOUT_MS = 5000;
+
 export function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set(API_VERSION_HEADER, String(API_VERSION));
@@ -17,7 +20,7 @@ export interface HealthInfo {
 }
 export async function fetchHealthInfo(): Promise<HealthInfo | null> {
   try {
-    const res = await apiFetch('/api/health');
+    const res = await apiFetch('/api/health', { signal: AbortSignal.timeout(API_TIMEOUT_MS) });
     return res.ok ? ((await res.json()) as HealthInfo) : null;
   } catch {
     return null;
@@ -26,7 +29,7 @@ export async function fetchHealthInfo(): Promise<HealthInfo | null> {
 
 export async function fetchHealth(): Promise<boolean> {
   try {
-    const res = await apiFetch('/api/health');
+    const res = await apiFetch('/api/health', { signal: AbortSignal.timeout(API_TIMEOUT_MS) });
     return res.ok;
   } catch {
     return false;
@@ -49,6 +52,7 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
     method,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(method === 'GET' ? API_TIMEOUT_MS : 30_000),
   });
   if (res.status === 204) return undefined as T;
   const text = await res.text();
