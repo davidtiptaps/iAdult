@@ -141,3 +141,18 @@ body {
 }
 
 [role="dialog"]:focus { outline: none; }
+
+/* iOS date inputs: match other fields (full width, same height, left-aligned) */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.5em;
+}
+input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.6; }

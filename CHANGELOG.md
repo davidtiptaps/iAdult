@@ -4,6 +4,7 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
+- 2.2.2: the car insurance renewal date (and all date fields) now look like the other fields on iPhone.
 - 2.2.1: Sign out (this device or another) and Revoke invite now ask "are you sure?" first.
 - 2.2.0: Settings is now a short list (Household and people, Notifications, Appearance, Security and devices, Sync and backups, About and updates). Tap a row to open its own page; your profile is at the top.
 - 2.1.6: screens now start at the top of the phone (the top gap was counted twice), the "Getting started" box is gone, and on Today the date, sync status and people buttons moved to the top instead of the bottom.
