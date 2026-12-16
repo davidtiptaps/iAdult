@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { Bell, ChevronLeft, ChevronRight, Info, ListPlus, Palette, RefreshCw, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
 import { api, fetchHealth, fetchHealthInfo } from '../lib/api';
 import { usePendingCount, useSyncState } from '../lib/store/hooks';
 import { useHousehold, useMe, usePeople, useResetSession } from '../lib/auth';
@@ -80,15 +81,6 @@ export function About() {
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="mt-8 space-y-4" role="group" aria-label={title}>
-      <h2 className="px-1 text-sm font-semibold uppercase tracking-wide text-ink-2">{title}</h2>
-      {children}
-    </div>
-  );
-}
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className={`${card} space-y-4`}>
@@ -116,7 +108,9 @@ async function enablePush(): Promise<string> {
   return 'Notifications are on for this device.';
 }
 
-function Profile({ part }: { part: 'you' | 'prefs' | 'app' }) {
+type ProfilePart = 'profile' | 'security' | 'notifications' | 'appearance' | 'sync' | 'about';
+
+function Profile({ part }: { part: ProfilePart }) {
   const me = useMe().data!;
   const qc = useQueryClient();
   const reset = useResetSession();
@@ -266,11 +260,13 @@ function Profile({ part }: { part: 'you' | 'prefs' | 'app' }) {
       </Section>
 
   );
-  if (part === 'prefs') return <>{appearanceSec}{notifSec}</>;
-  if (part === 'app') return <>{syncSec}{appSec}</>;
+  if (part === 'appearance') return appearanceSec;
+  if (part === 'notifications') return <>{notifSec}{msg && <p role="status">{msg}</p>}</>;
+  if (part === 'sync') return syncSec;
+  if (part === 'about') return appSec;
+  if (part === 'profile') return profileSec;
   return (
     <>
-      {profileSec}
       {signinSec}
       {devicesSec}
       <button className={btnSecondary} onClick={() => void api('POST', '/auth/logout', {}).then(() => reset())}>
@@ -443,31 +439,95 @@ function Members() {
   );
 }
 
+type Page = { title: string; single?: boolean; render: (role: Role) => React.ReactNode };
+
+const PAGES: Record<string, Page> = {
+  household: { title: 'Household and people', render: () => <Members /> },
+  profile: { single: true, title: 'My profile', render: () => <Profile part="profile" /> },
+  notifications: { single: true, title: 'Notifications', render: () => <Profile part="notifications" /> },
+  appearance: { single: true, title: 'Appearance', render: () => <Profile part="appearance" /> },
+  security: { title: 'Security and devices', render: () => <Profile part="security" /> },
+  sync: { single: true, title: 'Sync and backups', render: () => <Profile part="sync" /> },
+  about: { single: true, title: 'About and updates', render: () => <Profile part="about" /> },
+};
+
+function NavRow({ to, icon: Icon, label, hint, badge }: { to: string; icon: LucideIcon; label: string; hint?: string; badge?: string }) {
+  return (
+    <li>
+      <Link to={to} className="flex min-h-[56px] items-center gap-3 px-4 py-2 active:bg-page">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-page text-ink-2"><Icon size={20} aria-hidden /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{label}</span>
+          {hint && <span className={`block truncate text-sm ${muted}`}>{hint}</span>}
+        </span>
+        {badge && <span className="rounded-full bg-warn-chip px-2 py-0.5 text-xs text-on-warn-chip">{badge}</span>}
+        <ChevronRight size={18} className="shrink-0 text-ink-2" aria-hidden />
+      </Link>
+    </li>
+  );
+}
+
+function NavGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="mt-6" role="group" aria-label={title}>
+      <h2 className="mb-2 px-1 text-sm font-semibold uppercase tracking-wide text-ink-2">{title}</h2>
+      <ul className={`${card} divide-y divide-line overflow-hidden !p-0`}>{children}</ul>
+    </div>
+  );
+}
+
+function SettingsHome() {
+  const me = useMe().data!;
+  const hh = useHousehold().data;
+  const sync = useSyncState();
+  const pending = usePendingCount();
+  const { available } = useUpdateState();
+  const { data, isPending } = useQuery({ queryKey: ['health'], queryFn: fetchHealth, refetchInterval: 30_000 });
+  const canFields = me.user.role === 'owner' || me.user.role === 'adult';
+  const status = isPending ? 'Server: checking…' : data ? 'Server: OK' : 'Server: offline';
+  const syncHint = sync === 'offline' ? 'Offline' : pending ? `${pending} waiting to upload` : 'Up to date';
+  return (
+    <>
+      <Link to="/settings/profile" className={`${card} mt-4 flex items-center gap-4`}>
+        <Avatar person={me.user as Person} size={56} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-semibold">{me.user.name}</span>
+          <span className={`block text-sm ${muted}`}>{ROLE_LABEL[me.user.role]}{hh ? ` · ${hh.name}` : ''}</span>
+        </span>
+        <ChevronRight size={18} className="text-ink-2" aria-hidden />
+      </Link>
+      <NavGroup title="Household">
+        <NavRow to="/settings/household" icon={Users} label="Household and people" hint={hh ? `${hh.name} · invites, roles, units` : undefined} />
+        {canFields && <NavRow to="/custom-fields" icon={ListPlus} label="Custom fields" hint="Extra fields on cars, things and items" />}
+      </NavGroup>
+      <NavGroup title="You">
+        <NavRow to="/settings/notifications" icon={Bell} label="Notifications" hint="Quiet hours, daily digest, what to hear about" />
+        <NavRow to="/settings/appearance" icon={Palette} label="Appearance" hint="Light, dark or system" />
+        <NavRow to="/settings/security" icon={ShieldCheck} label="Security and devices" hint="PIN, passkey, signed-in devices" />
+      </NavGroup>
+      <NavGroup title="App">
+        <NavRow to="/settings/sync" icon={RefreshCw} label="Sync and backups" hint={syncHint} />
+        <NavRow to="/settings/about" icon={Info} label="About and updates" hint={`iAdult ${APP_VERSION}`} badge={available ? 'Update' : undefined} />
+      </NavGroup>
+      <p className={`mt-6 text-center text-sm ${muted}`} role="status">{status}</p>
+    </>
+  );
+}
+
 export function Settings() {
   const me = useMe().data;
-  const { data, isPending } = useQuery({ queryKey: ['health'], queryFn: fetchHealth, refetchInterval: 30_000 });
-  const status = isPending ? 'Server: checking…' : data ? 'Server: OK' : 'Server: offline';
+  const { page } = useParams();
+  const current = page ? PAGES[page] : undefined;
+  if (page && !current) return <Navigate to="/settings" replace />;
   return (
     <section>
-      <h1 className="text-2xl font-semibold">Settings</h1>
-      <p className={`mt-1 text-sm ${muted}`} role="status">{status}</p>
-      {me && (
-        <>
-          <Group title="Household">
-            <Members />
-            <Section title="Shortcuts">
-              <ul className="divide-y divide-line">
-                {(me.user.role === 'owner' || me.user.role === 'adult') && (
-                  <li><Link className="flex min-h-[44px] items-center justify-between font-medium" to="/custom-fields">Custom fields <span aria-hidden>›</span></Link></li>
-                )}
-              </ul>
-            </Section>
-          </Group>
-          <Group title="You"><Profile part="you" /></Group>
-          <Group title="Preferences"><Profile part="prefs" /></Group>
-          <Group title="App"><Profile part="app" /></Group>
-        </>
-      )}
+      {current ? (
+        <Link to="/settings" className="-ml-2 inline-flex min-h-[44px] items-center gap-1 px-2 font-medium text-ink">
+          <ChevronLeft size={20} aria-hidden /> Settings
+        </Link>
+      ) : null}
+      <h1 className="text-2xl font-semibold">{current ? current.title : 'Settings'}</h1>
+      {me && (current ? <div className={`mt-4 space-y-4 ${current.single ? '[&_section>h2]:sr-only' : ''}`}>{current.render(me.user.role)}</div> : <SettingsHome />)}
     </section>
   );
 }
