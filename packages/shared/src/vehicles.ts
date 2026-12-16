@@ -123,6 +123,43 @@ export function completeService(
   return withDerived(out, today);
 }
 
+/** Changes when a maintenance item was last done (date and/or mileage) and restarts its schedule from there. */
+export function editRule(data: Data, ruleId: string, info: { lastDate: string; lastOdometer?: number }, today: string): Data {
+  const rule = rulesOf(data).find((r) => r.id === ruleId);
+  if (!rule || !isYmd(info.lastDate)) return data;
+  const { lastOdometer: _o, ...base } = rule;
+  void _o;
+  const next = scheduleNext({ ...base, lastDate: info.lastDate, ...(info.lastOdometer != null ? { lastOdometer: info.lastOdometer } : {}) });
+  return withDerived({ ...data, maintenance: rulesOf(data).map((r) => (r.id === ruleId ? next : r)) }, today);
+}
+
+/** Edits one service history entry (by position). If it is the newest for its item, the item's schedule follows it. */
+export function editService(
+  data: Data,
+  index: number,
+  info: { date: string; odometer?: number; cost?: number; notes?: string },
+  today: string,
+): Data {
+  const hist = historyOf(data);
+  const old = hist[index];
+  if (!old || !isYmd(info.date)) return data;
+  const entry: Service = { ruleId: old.ruleId, name: old.name, date: info.date, ...(info.odometer != null ? { odometer: info.odometer } : {}), ...(info.cost != null ? { cost: info.cost } : {}), ...(info.notes ? { notes: info.notes } : {}) };
+  const history = hist.map((h, i) => (i === index ? entry : h));
+  let out: Data = { ...data, history };
+  const newest = history.filter((h) => h.ruleId === old.ruleId).reduce((a, b) => (b.date > a.date ? b : a));
+  if (newest === entry) {
+    const rule = rulesOf(out).find((r) => r.id === old.ruleId);
+    if (rule) {
+      const { lastOdometer: _o, ...base } = rule;
+      void _o;
+      const next = scheduleNext({ ...base, lastDate: entry.date, ...(entry.odometer != null ? { lastOdometer: entry.odometer } : {}) });
+      out = { ...out, maintenance: rulesOf(out).map((r) => (r.id === old.ruleId ? next : r)) };
+    }
+  }
+  if (info.odometer != null) out = logOdometer(out, info.odometer, info.date, today);
+  return withDerived(out, today);
+}
+
 export interface VehicleSummary {
   next: { ruleId: string; title: string; subtitle: string; dueDate: string; progress: number } | null;
   due: RuleDue[];

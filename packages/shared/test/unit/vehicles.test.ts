@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addMaintenanceRule, completeService, getVehicleSummary, logOdometer, MAINTENANCE_PRESETS, projectUsageDue, rulesOf,
+  addMaintenanceRule, completeService, editRule, editService, getVehicleSummary, logOdometer, MAINTENANCE_PRESETS, projectUsageDue, rulesOf,
 } from '../../src/vehicles.js';
 
 const TODAY = '2026-12-10';
@@ -63,5 +63,27 @@ describe('things', () => {
     expect(newThingData({ kind: 'bogus' })).toEqual({ kind: 'Other' });
     const items = [{ id: 'a', data: { thingId: 't' } }, { id: 'b', data: {} }, { id: 'c', data: { thingId: 't' }, deletedAt: 'x' }];
     expect(linkedItems(items, 't').map((i) => i.id)).toEqual(['a']);
+  });
+});
+
+describe('editing maintenance', () => {
+  const base = addMaintenanceRule(logOdometer({}, 10000, '2026-12-01', TODAY), MAINTENANCE_PRESETS.oil!, TODAY, 'r1');
+  it('editRule moves last date and miles and reschedules', () => {
+    const out = editRule(base, 'r1', { lastDate: '2026-06-01', lastOdometer: 8000 }, TODAY);
+    const r = rulesOf(out)[0]!;
+    expect(r.lastDate).toBe('2026-06-01');
+    expect(r.nextDate).toBe('2026-12-01');
+    expect(r.nextOdometer).toBe(13000);
+  });
+  it('editService changes the entry and the rule follows when it is the newest', () => {
+    const done = completeService(base, 'r1', { date: '2026-12-05', odometer: 10500, cost: 40 }, TODAY);
+    const out = editService(done, 0, { date: '2026-12-03', odometer: 10400, cost: 45 }, TODAY);
+    expect((out.history as { date: string; cost: number }[])[0]).toMatchObject({ date: '2026-12-03', cost: 45 });
+    expect(rulesOf(out)[0]!.lastDate).toBe('2026-12-03');
+    expect(rulesOf(out)[0]!.nextOdometer).toBe(15400);
+  });
+  it('ignores bad dates and unknown entries', () => {
+    expect(editRule(base, 'r1', { lastDate: 'nope' }, TODAY)).toBe(base);
+    expect(editService(base, 3, { date: '2026-12-03' }, TODAY)).toBe(base);
   });
 });
