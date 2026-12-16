@@ -23,7 +23,7 @@ import { UpdateBanner } from './components/UpdateBanner';
 // The shell fills the real viewport (fixed inset-0): the page scrolls inside it and the tab bar
 // sits in normal flow at the bottom, so it can never float above the home indicator.
 const Shell = ({ children, tabs }: { children: React.ReactNode; tabs: boolean }) => (
-  <div className="fixed inset-x-0 top-0 flex flex-col bg-page text-ink" style={{ height: 'var(--app-h, 100%)' }}>
+  <div className="fixed inset-0 flex flex-col bg-page text-ink">
     <UpdateBanner />
     <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${tabs ? 'pb-6' : 'pb-[min(env(safe-area-inset-bottom),1.25rem)]'}`}>
       <main className={tabs ? 'mx-auto max-w-xl' : 'mx-auto max-w-xl px-4 pb-6 pt-[calc(1.5rem+env(safe-area-inset-top))]'}>{children}</main>

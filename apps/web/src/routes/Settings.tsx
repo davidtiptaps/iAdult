@@ -78,7 +78,6 @@ export function About() {
     <div className="space-y-1">
       <p className="font-medium">iAdult {APP_VERSION}</p>
       <p className={muted}>Server version: {data?.version ?? 'unknown'}</p>
-      <p className={muted}>Screen: window {window.innerHeight} / screen {Math.max(screen.width, screen.height)}</p>
     </div>
   );
 }

@@ -4,7 +4,8 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
-- 2.2.5: tab bar uses the full screen height on iPhone (viewport was reported too short).
+- 2.2.6: undid the 2.2.5 screen-height change (it pushed the tab bar off the bottom).
+
 - 2.2.4: tab bar bottom spacing capped so it sits right above the home indicator.
 - 2.2.3: the bottom tab bar sits flush at the bottom of the screen again (no empty band above the home indicator).
 - 2.2.2: the car insurance renewal date (and all date fields) now look like the other fields on iPhone.
