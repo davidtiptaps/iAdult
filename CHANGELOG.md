@@ -4,6 +4,7 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
+- 2.2.7: status bar style set to "default" like the Time app (fixes the tab bar gap on iPhone); Settings > About shows layout numbers.
 - 2.2.6: undid the 2.2.5 screen-height change (it pushed the tab bar off the bottom).
 
 - 2.2.4: tab bar bottom spacing capped so it sits right above the home indicator.
