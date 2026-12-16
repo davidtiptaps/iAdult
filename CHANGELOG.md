@@ -4,6 +4,7 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
+- 2.2.4: tab bar bottom spacing capped so it sits right above the home indicator.
 - 2.2.3: the bottom tab bar sits flush at the bottom of the screen again (no empty band above the home indicator).
 - 2.2.2: the car insurance renewal date (and all date fields) now look like the other fields on iPhone.
 - 2.2.1: Sign out (this device or another) and Revoke invite now ask "are you sure?" first.
