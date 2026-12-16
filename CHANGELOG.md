@@ -4,7 +4,7 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
-- 2.1.4: screens now start at the top of the phone (the top gap was counted twice), the "Getting started" box is gone, and on Today the date, sync status and people buttons moved to the top instead of the bottom.
+- 2.1.5: screens now start at the top of the phone (the top gap was counted twice), the "Getting started" box is gone, and on Today the date, sync status and people buttons moved to the top instead of the bottom.
 
 
 
