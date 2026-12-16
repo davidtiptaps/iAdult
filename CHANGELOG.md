@@ -4,8 +4,10 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
-- 2.1.2: screens now start at the top of the phone (the top gap was counted twice), the "Getting started" box is gone, and on Today the date, sync status and people buttons moved to the top instead of the bottom.
+- 2.1.3: screens now start at the top of the phone (the top gap was counted twice), the "Getting started" box is gone, and on Today the date, sync status and people buttons moved to the top instead of the bottom.
 
+
+- 2.1.2: on a car's page you can now tap Edit on a maintenance item to change when it was last done and the miles, and tap a service history line to change its date, miles, cost and notes.
 - 2.1.1: fixes opening the app when the laptop server is off (it now opens signed in from what the phone remembers, instead of the sign-in page with no people), shows "Can't reach iAdult" instead of a broken sign-in, and reconnects by itself when the server is back.
 
 - 2.1.0: the app now has a version number (shown in Settings and in the update banner, e.g. "Update to 2.1.0"), a nicer floating update banner, and a tidier Settings page grouped into Household, You, Preferences and App.
