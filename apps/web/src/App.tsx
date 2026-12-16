@@ -21,9 +21,9 @@ import { Gallery } from './routes/Gallery';
 import { UpdateBanner } from './components/UpdateBanner';
 
 const Shell = ({ children, tabs }: { children: React.ReactNode; tabs: boolean }) => (
-  <div className="min-h-dvh bg-page pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] text-ink">
+  <div className="min-h-dvh bg-page pb-[calc(6rem+env(safe-area-inset-bottom))] text-ink">
     <UpdateBanner />
-    <main className={tabs ? 'mx-auto max-w-xl' : 'mx-auto max-w-xl px-4 py-6'}>{children}</main>
+    <main className={tabs ? 'mx-auto max-w-xl' : 'mx-auto max-w-xl px-4 pb-6 pt-[calc(1.5rem+env(safe-area-inset-top))]'}>{children}</main>
     {tabs && <BottomBar />}
   </div>
 );
@@ -92,6 +92,7 @@ export function App() {
           <Route path="/docs" element={<Docs />} />
           <Route path="/docs/new" element={<NewDocument />} />
           <Route path="/settings" element={<div className="px-4 py-6"><Settings /></div>} />
+          <Route path="/settings/:page" element={<div className="px-4 py-6"><Settings /></div>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </StoreProvider>
