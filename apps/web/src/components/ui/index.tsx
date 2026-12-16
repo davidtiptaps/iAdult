@@ -363,7 +363,7 @@ const BAR_TABS: { to: string; label: string; icon: LucideIcon; end?: boolean }[]
 
 export function BottomBar() {
   return (
-    <nav aria-label="Main" className="relative z-20 shrink-0 border-t border-line bg-page/90 px-4 pt-1.5 pb-[calc(0.25rem+min(env(safe-area-inset-bottom),1.25rem))] backdrop-blur-xl">
+    <nav aria-label="Main" className="relative z-20 shrink-0 border-t border-line bg-page/90 px-4 pt-1.5 pb-[calc(0.25rem+env(safe-area-inset-bottom))] backdrop-blur-xl">
       <ul className="mx-auto flex max-w-xl items-center justify-between">
         {BAR_TABS.map(({ to, label, icon: Icon, end }) => (
           <li key={to}>

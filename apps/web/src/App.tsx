@@ -25,7 +25,7 @@ import { UpdateBanner } from './components/UpdateBanner';
 const Shell = ({ children, tabs }: { children: React.ReactNode; tabs: boolean }) => (
   <div className="fixed inset-0 flex flex-col bg-page text-ink">
     <UpdateBanner />
-    <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${tabs ? 'pb-6' : 'pb-[min(env(safe-area-inset-bottom),1.25rem)]'}`}>
+    <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${tabs ? 'pb-6' : 'pb-[env(safe-area-inset-bottom)]'}`}>
       <main className={tabs ? 'mx-auto max-w-xl' : 'mx-auto max-w-xl px-4 pb-6 pt-[calc(1.5rem+env(safe-area-inset-top))]'}>{children}</main>
     </div>
     {tabs && <BottomBar />}

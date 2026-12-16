@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { Bell, ChevronLeft, ChevronRight, Info, ListPlus, Palette, RefreshCw, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
 import { api, fetchHealth, fetchHealthInfo } from '../lib/api';
@@ -29,43 +29,6 @@ function UpdateApp() {
       <p className={muted}>
         {available ? 'A new version is ready. Updating reloads the app.' : lastChecked ? 'You have the latest version.' : 'Fetches the newest version of the app.'}
       </p>
-    </div>
-  );
-}
-
-function LayoutDiag() {
-  const probe = useRef<HTMLDivElement>(null);
-  const [t, setT] = useState('');
-  useEffect(() => {
-    const run = () => {
-      const cs = probe.current ? getComputedStyle(probe.current) : null;
-      const nav = document.querySelector('nav[aria-label="Main"]');
-      const r = nav?.getBoundingClientRect();
-      const ncs = nav ? getComputedStyle(nav) : null;
-      const vv = window.visualViewport;
-      const f = (n?: number) => (n == null ? '?' : String(Math.round(n * 10) / 10));
-      setT(
-        [
-          `inner ${window.innerWidth}x${window.innerHeight}  visual ${f(vv?.width)}x${f(vv?.height)} top ${f(vv?.offsetTop)}`,
-          `screen ${screen.width}x${screen.height}  avail ${screen.availWidth}x${screen.availHeight}  dpr ${window.devicePixelRatio}`,
-          `inset top ${cs?.paddingTop}  bottom ${cs?.paddingBottom}`,
-          `standalone ${String((navigator as unknown as { standalone?: boolean }).standalone)}  scrollY ${f(window.scrollY)}`,
-          r ? `bar top ${f(r.top)} bottom ${f(r.bottom)} height ${f(r.height)} padB ${ncs?.paddingBottom}` : 'bar: none',
-        ].join('\n'),
-      );
-    };
-    run();
-    window.addEventListener('resize', run);
-    const id = window.setInterval(run, 1000);
-    return () => {
-      window.removeEventListener('resize', run);
-      window.clearInterval(id);
-    };
-  }, []);
-  return (
-    <div>
-      <div ref={probe} aria-hidden="true" style={{ position: 'absolute', visibility: 'hidden', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }} />
-      <pre className="whitespace-pre-wrap text-xs text-ink-2">{t}</pre>
     </div>
   );
 }
@@ -115,7 +78,6 @@ export function About() {
     <div className="space-y-1">
       <p className="font-medium">iAdult {APP_VERSION}</p>
       <p className={muted}>Server version: {data?.version ?? 'unknown'}</p>
-      <LayoutDiag />
     </div>
   );
 }
