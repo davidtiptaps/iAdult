@@ -54,18 +54,26 @@ export function Header({
   title,
   subtitle,
   back,
+  backTo,
   action,
 }: {
   title: string;
   subtitle?: string;
   back?: boolean;
+  /** Where Back goes. Without it, Back returns to the previous page (or Today when there is none). */
+  backTo?: string;
   action?: ReactNode;
 }) {
   const navigate = useNavigate();
+  const goBack = () => {
+    if (backTo) navigate(backTo);
+    else if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1);
+    else navigate('/');
+  };
   return (
     <header className="flex items-start justify-between gap-3">
       <div className="flex min-w-0 items-start gap-3">
-        {back && <IconButton icon={ArrowLeft} label="Back" onClick={() => navigate(-1)} />}
+        {(back || backTo) && <IconButton icon={ArrowLeft} label="Back" onClick={goBack} />}
         <div className="min-w-0">
           <h1 className="text-[28px] font-bold leading-tight text-ink">{title}</h1>
           {subtitle && <p className="text-sm text-ink-2">{subtitle}</p>}
@@ -73,6 +81,22 @@ export function Header({
       </div>
       {action}
     </header>
+  );
+}
+
+/** Label and value rows for read views. Rows with an empty value are left out. */
+export function Facts({ rows }: { rows: Array<[string, ReactNode]> }) {
+  const shown = rows.filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== false);
+  if (shown.length === 0) return null;
+  return (
+    <dl className="divide-y divide-line">
+      {shown.map(([label, value]) => (
+        <div key={label} className="flex min-h-11 items-center justify-between gap-4 py-2">
+          <dt className="text-ink-2">{label}</dt>
+          <dd className="text-right font-medium">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

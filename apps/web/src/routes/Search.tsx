@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SearchIcon, X } from 'lucide-react';
+import { SearchIcon, Settings as SettingsIcon, X } from 'lucide-react';
 import { searchAll, type Item } from '@iadult/shared';
 import { useMe } from '../lib/auth';
 import { useItems } from '../lib/store/hooks';
 import { itemSubtitle } from './Items';
-import { Card, Chip, EmptyState, Header, ListRow, Page, fieldCls } from '../components/ui';
+import { Card, Chip, EmptyState, Header, IconButton, ListRow, Page, fieldCls } from '../components/ui';
 
 const RECENT_KEY = 'iadult.recentSearches';
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -61,7 +61,7 @@ export function Search() {
 
   return (
     <Page>
-      <Header title="Search" subtitle="Everything you can see, even offline" />
+      <Header title="Search" subtitle="Everything you can see, even offline" action={<IconButton icon={SettingsIcon} label="Settings" to="/settings" />} />
       <div className="relative">
         <SearchIcon aria-hidden className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-2" />
         <input

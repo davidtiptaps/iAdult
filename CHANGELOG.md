@@ -4,6 +4,7 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
+- 2.4.0: every item (reminder, bill, note, chore, document, car, thing) now opens as a simple read page with an Edit button, like checklists. Cars and things can be edited and deleted. All Back buttons are the same round button, Settings included. Settings is reachable from Search and Docs too. Car maintenance has an "Other…" type where you type your own (with optional months/miles), also in the + Vehicle log. The Docs page's own upload button is gone; use the orange +.
 - 2.3.3: walkthrough fixes. The app no longer says Offline right after opening. Ticked checklist steps show an orange tick on the dark card. Marking a chore done from its page now counts in This week and the rotation. A new chore opens the Chores page. The Pin to Today switch has its own label. Bills show and edit their amount. Edit chore has labels on every field. Car page: odometer and insurance get full-width boxes. Search shows dates like 18 Dec and its filter chips are visible. Today tabs read Reminders, Chores, Bills. Buttons no longer wrap onto two lines. "Every 1 months" reads "every month".
 - 2.3.2: in the orange + menu, Checklist now sits right next to Note.
 - 2.3.1: the chore form under the orange + now has a Room field (suggests your existing rooms).
