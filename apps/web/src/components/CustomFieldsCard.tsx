@@ -80,13 +80,40 @@ function FieldInput({ def, value, disabled, onSave, revealed, onReveal }: {
 }
 
 /** Custom fields for one item. Shows nothing for people who cannot edit when there are no fields. */
-export function CustomFieldsCard({ item, user, canEdit }: { item: Item; user: LocalUser; canEdit: boolean }) {
+export function CustomFieldsCard({ item, user, canEdit, readOnly = false }: { item: Item; user: LocalUser; canEdit: boolean; readOnly?: boolean }) {
   const defs = useFieldDefs(item.type);
   const me = useMe().data;
   const [unlocking, setUnlocking] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const canManage = me?.user.role === 'owner' || me?.user.role === 'adult';
   if (defs.length === 0 && !canManage) return null;
+  if (readOnly) {
+    // Read view: only fields that have a value, as plain text. Secrets stay masked until unlocked.
+    const filled = defs.filter((d) => item.custom[d.id] !== undefined && item.custom[d.id] !== null && item.custom[d.id] !== '');
+    if (filled.length === 0) return null;
+    return (
+      <Card className="space-y-3">
+        <h2 className="text-base font-semibold">Custom fields</h2>
+        <dl className="divide-y divide-line">
+          {filled.map((def) => (
+            <div key={def.id} className="flex min-h-11 items-center justify-between gap-4 py-2">
+              <dt className="text-ink-2">{def.label}</dt>
+              <dd className="min-w-0 text-right font-medium">
+                {def.kind === 'file' || (def.kind === 'secret' && !revealed) ? (
+                  <FieldInput def={def} value={item.custom[def.id]} disabled onSave={() => undefined} revealed={revealed} onReveal={() => setUnlocking(true)} />
+                ) : def.kind === 'url' ? (
+                  <a className="break-all text-accent" href={String(item.custom[def.id])} target="_blank" rel="noreferrer">{String(item.custom[def.id])}</a>
+                ) : (
+                  <span className="break-words">{String(item.custom[def.id])}</span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {me && <UnlockSheet me={me} open={unlocking} onClose={() => setUnlocking(false)} onUnlocked={() => { setRevealed(true); setUnlocking(false); }} />}
+      </Card>
+    );
+  }
   const save = (def: CustomFieldDef, v: unknown) => {
     const custom = { ...item.custom, ...(v === undefined ? {} : { [def.id]: v }) } as Record<string, unknown>;
     if (v === undefined) delete custom[def.id];

@@ -49,6 +49,7 @@ export function Add() {
   const [vehicleId, setVehicleId] = useState('');
   const [odo, setOdo] = useState('');
   const [service, setService] = useState('');
+  const [otherService, setOtherService] = useState('');
   const [steps, setSteps] = useState('');
   const suggestion = useMemo(() => (kind ? suggestDefaults(kind, { title, today }) : null), [kind, title, today]);
   const close = () => nav(-1);
@@ -122,8 +123,8 @@ export function Add() {
       if (!v) return;
       let data: Record<string, unknown> = { ...v.data };
       if (odo.trim() !== '' && Number.isFinite(+odo)) data = logOdometer(data, +odo, today, today);
-      if (service && MAINTENANCE_PRESETS[service]) {
-        const tpl = MAINTENANCE_PRESETS[service]!;
+      const tpl = service === 'other' ? (otherService.trim() ? { name: otherService.trim() } : undefined) : MAINTENANCE_PRESETS[service];
+      if (tpl) {
         let rule = rulesOf(data).find((r) => r.name === tpl.name);
         if (!rule) {
           data = addMaintenanceRule(data, tpl, today, crypto.randomUUID());
@@ -210,8 +211,12 @@ export function Add() {
                   <select className={fieldCls} value={service} onChange={(e) => setService(e.target.value)}>
                     <option value="">None</option>
                     {Object.entries(MAINTENANCE_PRESETS).map(([k, p]) => <option key={k} value={k}>{p.name}</option>)}
+                    <option value="other">Other…</option>
                   </select>
                 </label>
+                {service === 'other' && (
+                  <input className={fieldCls} aria-label="Other service" placeholder="What was done? e.g. Brake pads" value={otherService} onChange={(e) => setOtherService(e.target.value)} />
+                )}
               </>
             ) : (
               <>

@@ -12,11 +12,12 @@ import { syncNow } from '../lib/store/sync';
 import { store } from '../lib/store/db';
 import { FilePreview } from '../components/FilePreview';
 import { UnlockSheet } from '../components/UnlockSheet';
-import { Card, Chip, fieldCls, ListRow, PrimaryButton, SecondaryButton, Sheet } from '../components/ui';
+import { Card, Chip, Facts, fieldCls, ListRow, PrimaryButton, SecondaryButton, Sheet } from '../components/ui';
 import { localToday } from './Today';
+import { shortDate } from './Items';
 
 /** Files, expiry and renewal for a document item. */
-export function DocumentSection({ item, user, canEdit }: { item: Item; user: LocalUser; canEdit: boolean }) {
+export function DocumentSection({ item, user, canEdit, editing = true }: { item: Item; user: LocalUser; canEdit: boolean; editing?: boolean }) {
   const me = useMe().data;
   const files = docFiles(item.data);
   const expiresAt = typeof item.data.expiresAt === 'string' ? item.data.expiresAt : '';
@@ -85,19 +86,23 @@ export function DocumentSection({ item, user, canEdit }: { item: Item; user: Loc
       </Card>
 
       <Card className="space-y-3">
+        {editing ? (
         <label className="block">
-          <span className="mb-1 block text-sm text-ink-2">Expiry date</span>
-          <input
-            className={fieldCls}
-            type="date"
-            value={expiresAt}
-            disabled={!canEdit}
-            onChange={(e) => {
-              const rest = Object.fromEntries(Object.entries(item.data).filter(([k]) => k !== 'expiresAt'));
-              void updateItem(user, item.id, { data: e.target.value ? { ...rest, expiresAt: e.target.value } : rest });
-            }}
-          />
-        </label>
+            <span className="mb-1 block text-sm text-ink-2">Expiry date</span>
+            <input
+              className={fieldCls}
+              type="date"
+              value={expiresAt}
+              disabled={!canEdit}
+              onChange={(e) => {
+                const rest = Object.fromEntries(Object.entries(item.data).filter(([k]) => k !== 'expiresAt'));
+                void updateItem(user, item.id, { data: e.target.value ? { ...rest, expiresAt: e.target.value } : rest });
+              }}
+            />
+          </label>
+        ) : (
+          <Facts rows={[['Expires', expiresAt ? shortDate(expiresAt) : 'No expiry date']]} />
+        )}
         {chip && <Chip tone={chip.warn ? 'warn' : 'neutral'}>{chip.text}</Chip>}
         {canEdit && (
           <SecondaryButton onClick={() => setRenew(true)}>

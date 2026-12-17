@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, TriangleAlert } from 'lucide-react';
+import { Search, Settings as SettingsIcon, TriangleAlert } from 'lucide-react';
 import { DOC_CATEGORIES, docCategory, docFiles, expiryChip, listAttention, type Attention } from '@iadult/shared';
 import { useItems } from '../lib/store/hooks';
 import { FilePreview } from '../components/FilePreview';
-import { Card, Chip, EmptyState, fieldCls, Header, Page, PrimaryButton, Tabs } from '../components/ui';
+import { Card, Chip, EmptyState, fieldCls, Header, IconButton, Page, Tabs } from '../components/ui';
 import { localToday } from './Today';
 
 function attentionText(a: Attention, today: string): { title: string; sub: string } {
@@ -35,7 +35,7 @@ export function Docs() {
   const text = first ? attentionText(first, today) : null;
   return (
     <Page>
-      <Header title="Documents" subtitle={`${items.length} saved`} />
+      <Header title="Documents" subtitle={`${items.length} saved`} action={<IconButton icon={SettingsIcon} label="Settings" to="/settings" />} />
       <label className="relative block">
         <span className="sr-only">Search documents</span>
         <Search size={18} strokeWidth={1.8} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-2" />
@@ -56,7 +56,7 @@ export function Docs() {
       <Tabs label="Document categories" tabs={['All', ...DOC_CATEGORIES]} value={tab} onChange={setTab} />
 
       {shown.length === 0 ? (
-        <EmptyState title={items.length ? 'No matches' : 'No documents yet'} text={items.length ? 'Try a different search or category.' : 'Scan or upload your first document below.'} />
+        <EmptyState title={items.length ? 'No matches' : 'No documents yet'} text={items.length ? 'Try a different search or category.' : 'Tap + below to scan or upload your first document.'} />
       ) : (
         <ul className="grid grid-cols-2 gap-3">
           {shown.map((i) => {
@@ -80,10 +80,6 @@ export function Docs() {
           })}
         </ul>
       )}
-      <PrimaryButton onClick={() => navigate('/docs/new')}>
-        <Plus size={20} strokeWidth={1.8} aria-hidden="true" className="mr-2" />
-        Scan or upload document
-      </PrimaryButton>
     </Page>
   );
 }

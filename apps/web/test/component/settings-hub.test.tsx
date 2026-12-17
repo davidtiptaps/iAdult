@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 afterEach(cleanup);
@@ -35,9 +35,10 @@ describe('Settings hub', () => {
     expect(screen.getByText('David')).toBeTruthy();
     expect(screen.queryByText('Quiet hours from')).toBeNull();
   });
-  it('a sub-page has a back link and its own content', () => {
+  it('a sub-page has the same round Back button as other pages, and its own content', () => {
     at('/settings/appearance');
     expect(screen.getByRole('heading', { level: 1, name: 'Appearance' })).toBeTruthy();
-    expect(screen.getByText(/Settings/).closest('a')?.getAttribute('href')).toBe('/settings');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
   });
 });

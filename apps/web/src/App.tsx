@@ -100,8 +100,8 @@ export function App() {
           <Route path="/custom-fields" element={<CustomFields />} />
           <Route path="/docs" element={<Docs />} />
           <Route path="/docs/new" element={<NewDocument />} />
-          <Route path="/settings" element={<div className="px-4 py-6"><Settings /></div>} />
-          <Route path="/settings/:page" element={<div className="px-4 py-6"><Settings /></div>} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/settings/:page" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </StoreProvider>

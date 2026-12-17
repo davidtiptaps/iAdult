@@ -7,7 +7,17 @@ import { updateItem, type LocalUser } from '../lib/store/writes';
 import { LinkedItems } from '../components/LinkedItems';
 import { CustomFieldsCard } from '../components/CustomFieldsCard';
 import { localToday } from './Today';
-import { Card, fieldCls, Header, HeroCard, Page, PrimaryButton, ProgressBar, SecondaryButton, Sheet } from '../components/ui';
+import { Card, Facts, fieldCls, Header, HeroCard, Page, PrimaryButton, ProgressBar, SecondaryButton, Sheet } from '../components/ui';
+import { DeleteItemButton, DetailsEditor, type DetailField } from '../components/DetailsEditor';
+import { shortDate } from './Items';
+
+const FIELDS: DetailField[] = [
+  { key: 'make', label: 'Make' },
+  { key: 'model', label: 'Model' },
+  { key: 'year', label: 'Year', inputMode: 'numeric' },
+  { key: 'plate', label: 'Plate' },
+  { key: 'insuranceRenewal', label: 'Insurance renews', type: 'date' },
+];
 
 const fmtDate = (ymd: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${ymd}T00:00:00Z`));
 
@@ -22,6 +32,8 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
   const [form, setForm] = useState({ date: today, odometer: '', cost: '', notes: '' });
   const [editing, setEditing] = useState<{ kind: 'rule'; id: string; name: string } | { kind: 'service'; index: number; name: string } | null>(null);
   const [eform, setEform] = useState({ date: today, odometer: '', cost: '', notes: '' });
+  const [editingCar, setEditingCar] = useState(false);
+  const [other, setOther] = useState<{ name: string; months: string; miles: string } | null>(null);
   const save = (next: Record<string, unknown>) => void updateItem(user, item.id, { data: next as Item['data'] });
   const insurance = typeof data.insuranceRenewal === 'string' ? data.insuranceRenewal : '';
   const meta = [data.year, data.make, data.model, data.plate].filter(Boolean).join(' · ');
@@ -29,6 +41,8 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
   return (
     <Page>
       <Header title={item.title} subtitle={meta || 'Vehicle'} back />
+      {editingCar && <DetailsEditor item={item} user={user} fields={FIELDS} canEdit={canEdit} fix={(d) => withDerived(d, today)} />}
+      {!editingCar && (<>
       <HeroCard className="space-y-2">
         <p className="text-sm opacity-80">Next service</p>
         {summary.next ? (
@@ -62,18 +76,11 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
             </div>
           )}
         </Card>
-        <Card className="space-y-2">
-          <p className="text-sm text-ink-2">Insurance renewal</p>
-          <input
-            className={fieldCls}
-            type="date"
-            aria-label="Insurance renewal date"
-            value={insurance}
-            disabled={!canEdit}
-            onChange={(e) => save(withDerived({ ...data, insuranceRenewal: e.target.value || undefined }, today))}
-          />
+        <Card>
+          <Facts rows={[['Insurance renews', insurance ? shortDate(insurance) : 'Not set']]} />
         </Card>
       </div>
+      </>)}
 
       <Card className="space-y-3">
         <h2 className="text-base font-semibold">Maintenance</h2>
@@ -90,6 +97,7 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
               </div>
               {canEdit && (
                 <div className="flex shrink-0 gap-2">
+                {editingCar ? (
                 <button
                   type="button"
                   className="rounded-full border border-line px-4 py-2 text-sm font-semibold"
@@ -101,6 +109,7 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
                 >
                   Edit
                 </button>
+                ) : (
                 <button
                   type="button"
                   className="rounded-full border border-line px-4 py-2 text-sm font-semibold"
@@ -111,6 +120,7 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
                 >
                   Done
                 </button>
+                )}
                 </div>
               )}
             </div>
@@ -125,8 +135,8 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
           {historyOf(data).slice(0, 10).map((h, i) => (
             <p
               key={i}
-              className={`text-sm ${canEdit ? 'cursor-pointer' : ''}`}
-              {...(canEdit
+              className={`text-sm ${canEdit && editingCar ? 'cursor-pointer' : ''}`}
+              {...(canEdit && editingCar
                 ? {
                     role: 'button',
                     tabIndex: 0,
@@ -146,10 +156,52 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
         </Card>
       )}
 
-      <LinkedItems thingId={item.id} user={user} canEdit={canEdit} />
-      <CustomFieldsCard item={item} user={user} canEdit={canEdit} />
+      {!editingCar && <LinkedItems thingId={item.id} user={user} canEdit={canEdit} />}
+      <CustomFieldsCard item={item} user={user} canEdit={canEdit} readOnly={!editingCar} />
+      {editingCar ? (
+        <>
+          <PrimaryButton onClick={() => setEditingCar(false)}>Done editing</PrimaryButton>
+          <DeleteItemButton item={item} user={user} after="/things" />
+        </>
+      ) : (
+        canEdit && <SecondaryButton onClick={() => setEditingCar(true)}>Edit</SecondaryButton>
+      )}
 
-      <Sheet open={adding} title="Add maintenance" onClose={() => setAdding(false)}>
+      <Sheet open={adding} title="Add maintenance" onClose={() => { setAdding(false); setOther(null); }}>
+        {other ? (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const months = Number(other.months);
+              const miles = Number(other.miles);
+              if (!other.name.trim()) return;
+              save(addMaintenanceRule(data, {
+                name: other.name.trim(),
+                ...(other.months.trim() && months > 0 ? { everyMonths: Math.round(months) } : {}),
+                ...(other.miles.trim() && miles > 0 ? { everyMiles: Math.round(miles) } : {}),
+              }, today, crypto.randomUUID()));
+              setOther(null);
+              setAdding(false);
+            }}
+          >
+            <label className="block">
+              <span className="mb-1 block font-medium">What is it?</span>
+              <input className={fieldCls} autoFocus placeholder="e.g. Brake fluid" value={other.name} onChange={(e) => setOther({ ...other, name: e.target.value })} />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="mb-1 block text-sm text-ink-2">Every (months)</span>
+                <input className={fieldCls} inputMode="numeric" placeholder="e.g. 12" value={other.months} onChange={(e) => setOther({ ...other, months: e.target.value })} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm text-ink-2">Every (miles)</span>
+                <input className={fieldCls} inputMode="numeric" placeholder="Optional" value={other.miles} onChange={(e) => setOther({ ...other, miles: e.target.value })} />
+              </label>
+            </div>
+            <PrimaryButton type="submit" disabled={!other.name.trim()}>Add</PrimaryButton>
+          </form>
+        ) : (
         <div className="space-y-2">
           {Object.entries(MAINTENANCE_PRESETS).map(([k, t]) => (
             <SecondaryButton
@@ -162,7 +214,9 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
               {t.name}
             </SecondaryButton>
           ))}
+          <SecondaryButton onClick={() => setOther({ name: '', months: '', miles: '' })}>Other…</SecondaryButton>
         </div>
+        )}
       </Sheet>
 
       <Sheet open={!!editing} title={editing ? (editing.kind === 'rule' ? `Edit ${editing.name}` : `Edit ${editing.name} service`) : ''} onClose={() => setEditing(null)}>

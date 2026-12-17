@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { Bell, ChevronLeft, ChevronRight, Info, ListPlus, Palette, RefreshCw, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
+import { Bell, ChevronRight, Info, ListPlus, Palette, RefreshCw, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
 import { api, fetchHealth, fetchHealthInfo } from '../lib/api';
 import { usePendingCount, useSyncState } from '../lib/store/hooks';
 import { useHousehold, useMe, usePeople, useResetSession } from '../lib/auth';
@@ -9,7 +9,7 @@ import { createPasskey, friendlyPasskeyError, passkeysSupported } from '../lib/p
 import { AVATAR_COLORS, ROLE_LABEL, type Person, type Prefs, type Role } from '../lib/types';
 import { Avatar, btnDanger, btnPrimary, btnSecondary, card, inputCls, muted } from '../components/Avatar';
 import { ColorPicker } from './Setup';
-import { ConfirmSheet } from '../components/ui';
+import { ConfirmSheet, Header, Page } from '../components/ui';
 import { getTheme, setTheme, type ThemeChoice } from '../lib/theme';
 import { APP_VERSION, applyUpdate, checkForUpdate, useUpdateState } from '../lib/update';
 
@@ -514,7 +514,7 @@ function SettingsHome() {
   const syncHint = sync === 'offline' ? 'Offline' : pending ? `${pending} waiting to upload` : 'Up to date';
   return (
     <>
-      <Link to="/settings/profile" className={`${card} mt-4 flex items-center gap-4`}>
+      <Link to="/settings/profile" className={`${card} flex items-center gap-4`}>
         <Avatar person={me.user as Person} size={56} />
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-semibold">{me.user.name}</span>
@@ -546,14 +546,9 @@ export function Settings() {
   const current = page ? PAGES[page] : undefined;
   if (page && !current) return <Navigate to="/settings" replace />;
   return (
-    <section>
-      {current ? (
-        <Link to="/settings" className="-ml-2 inline-flex min-h-[44px] items-center gap-1 px-2 font-medium text-ink">
-          <ChevronLeft size={20} aria-hidden /> Settings
-        </Link>
-      ) : null}
-      <h1 className="text-2xl font-semibold">{current ? current.title : 'Settings'}</h1>
-      {me && (current ? <div className={`mt-4 space-y-4 ${current.single ? '[&_section>h2]:sr-only' : ''}`}>{current.render(me.user.role)}</div> : <SettingsHome />)}
-    </section>
+    <Page>
+      <Header title={current ? current.title : 'Settings'} back={!current} backTo={current ? '/settings' : undefined} />
+      {me && (current ? <div className={`space-y-4 ${current.single ? '[&_section>h2]:sr-only' : ''}`}>{current.render(me.user.role)}</div> : <div><SettingsHome /></div>)}
+    </Page>
   );
 }

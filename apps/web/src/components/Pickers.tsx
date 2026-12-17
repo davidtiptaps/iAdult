@@ -203,6 +203,12 @@ const REPEATS: { key: string; label: string; value: Repeat | null }[] = [
 ];
 const repeatKey = (r: Repeat | null) => REPEATS.find((o) => o.value && r && o.value.unit === r.unit && o.value.n === r.n)?.key ?? (r ? 'custom' : 'none');
 
+/** "Every 2 weeks", "Every 10 days" or "Doesn't repeat", for read views. */
+export function repeatLabel(r: Repeat | null | undefined): string {
+  if (!r) return "Doesn't repeat";
+  return REPEATS.find((o) => o.value && o.value.unit === r.unit && o.value.n === r.n)?.label ?? `Every ${r.n} ${r.unit}`;
+}
+
 /** A native select, so iOS shows its own wheel. Repeats count from the day it is marked done. */
 export function RepeatPicker({ value, onChange, disabled }: { value: Repeat | null; onChange: (r: Repeat | null) => void; disabled?: boolean }) {
   const key = repeatKey(value);

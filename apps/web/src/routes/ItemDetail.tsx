@@ -6,13 +6,14 @@ import { localToday } from './Today';
 import { useItem } from '../lib/store/hooks';
 import { deleteItem, updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
-import { RepeatPicker } from '../components/Pickers';
+import { repeatLabel, RepeatPicker } from '../components/Pickers';
+import { shortDate } from './Items';
 import { DocumentSection } from './DocumentSection';
 import { ThingDetail } from './ThingDetail';
 import { VehicleDetail } from './VehicleDetail';
 import { CustomFieldsCard } from '../components/CustomFieldsCard';
 import { v7 as uuidv7 } from 'uuid';
-import { Card, ConfirmSheet, DarkCard, EmptyState, fieldCls, Header, Page, PrimaryButton, ProgressBar, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
+import { Card, ConfirmSheet, DarkCard, EmptyState, Facts, fieldCls, Header, Page, PrimaryButton, ProgressBar, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
 
 const VIS: Record<string, string> = { household: 'Everyone in the household', private: 'Only me', shared: 'People I chose' };
 const TYPE_NAMES: Record<string, string> = { reminder: 'Reminder', chore: 'Chore', bill: 'Bill', note: 'Note', document: 'Document', checklist: 'Checklist' };
@@ -34,6 +35,7 @@ export function ItemDetail() {
       setTitle(item.title);
       setNotes(item.notes ?? '');
       setAmount(typeof item.data.amount === 'number' ? String(item.data.amount) : '');
+      setEditing(false);
     }
   }, [item?.id]);
   if (item === undefined) return null;
@@ -113,6 +115,56 @@ export function ItemDetail() {
           )}
         </DarkCard>
         {canEdit && <SecondaryButton onClick={() => setEditing(true)}>Edit name, due date and more</SecondaryButton>}
+      </Page>
+    );
+  }
+  const actionsCard = item.type !== 'document' && isYmd(item.data.dueDate) && item.status !== 'done' && (
+        <Card className="space-y-3">
+          <h2 className="text-base font-semibold">{item.type === 'chore' ? 'Chore' : 'Reminder'}</h2>
+          <PrimaryButton
+            onClick={() => {
+              if (item.type === 'chore') {
+                // Chores keep their completion history and rotation, like ticking them on the Chores page.
+                const patch = completeChore(item, { by: user.id, at: Date.now(), today: localToday(), id: uuidv7() });
+                void updateItem(user, item.id, { data: patch.data as Item['data'], assigneeId: patch.assigneeId, status: patch.status });
+              } else void updateItem(user, item.id, completeReminder(item.data, localToday()) as Partial<Item>);
+            }}
+          >
+            Mark done
+          </PrimaryButton>
+          <div className="flex items-center gap-3">
+            <span className="shrink-0 text-sm text-ink-2">Snooze</span>
+            <SecondaryButton onClick={() => void updateItem(user, item.id, { data: snoozeReminder(item.data, localToday(), 1) as Item['data'] })}>1 day</SecondaryButton>
+            <SecondaryButton onClick={() => void updateItem(user, item.id, { data: snoozeReminder(item.data, localToday(), 7) as Item['data'] })}>1 week</SecondaryButton>
+          </div>
+        </Card>
+      );
+  const repeat = (item.data.repeat as Repeat | undefined) ?? null;
+  const room = typeof item.data.room === 'string' ? item.data.room : '';
+  if (!editing) {
+    const facts: Array<[string, React.ReactNode]> = [
+      ['Status', item.status === 'done' ? 'Done' : ''],
+      ['Amount', item.type === 'bill' && typeof item.data.amount === 'number' ? item.data.amount.toFixed(2) : ''],
+      ['Due', item.type !== 'document' && due ? shortDate(due) : ''],
+      ['Repeats', item.type !== 'document' && due && repeat ? repeatLabel(repeat) : ''],
+      ['Room', item.type === 'chore' ? room : ''],
+      ['Pinned to Today', item.pinned ? 'Yes' : ''],
+    ];
+    const hasFacts = facts.some(([, v]) => v);
+    return (
+      <Page>
+        <Header title={item.title} subtitle={`${TYPE_NAMES[item.type] ?? item.type} · ${VIS[item.visibility] ?? item.visibility}`} back />
+        {(hasFacts || item.notes || item.type !== 'document') && (
+          <Card className="space-y-3">
+            <Facts rows={facts} />
+            {item.notes ? <p className="whitespace-pre-wrap">{item.notes}</p> : null}
+            {!hasFacts && !item.notes && <p className="text-sm text-ink-2">No details yet.</p>}
+          </Card>
+        )}
+        {actionsCard}
+        {item.type === 'document' && <DocumentSection item={item} user={user} canEdit={canEdit} editing={false} />}
+        <CustomFieldsCard item={item} user={user} canEdit={canEdit} readOnly />
+        {canEdit && <SecondaryButton onClick={() => setEditing(true)}>Edit</SecondaryButton>}
       </Page>
     );
   }
@@ -200,30 +252,9 @@ export function ItemDetail() {
         </div>
       </Card>
       {item.type === 'checklist' && stepsCard}
-      {item.type === 'checklist' && <SecondaryButton onClick={() => setEditing(false)}>Back to checklist</SecondaryButton>}
-      {item.type !== 'document' && isYmd(item.data.dueDate) && item.status !== 'done' && (
-        <Card className="space-y-3">
-          <h2 className="text-base font-semibold">{item.type === 'chore' ? 'Chore' : 'Reminder'}</h2>
-          <PrimaryButton
-            onClick={() => {
-              if (item.type === 'chore') {
-                // Chores keep their completion history and rotation, like ticking them on the Chores page.
-                const patch = completeChore(item, { by: user.id, at: Date.now(), today: localToday(), id: uuidv7() });
-                void updateItem(user, item.id, { data: patch.data as Item['data'], assigneeId: patch.assigneeId, status: patch.status });
-              } else void updateItem(user, item.id, completeReminder(item.data, localToday()) as Partial<Item>);
-            }}
-          >
-            Mark done
-          </PrimaryButton>
-          <div className="flex items-center gap-3">
-            <span className="shrink-0 text-sm text-ink-2">Snooze</span>
-            <SecondaryButton onClick={() => void updateItem(user, item.id, { data: snoozeReminder(item.data, localToday(), 1) as Item['data'] })}>1 day</SecondaryButton>
-            <SecondaryButton onClick={() => void updateItem(user, item.id, { data: snoozeReminder(item.data, localToday(), 7) as Item['data'] })}>1 week</SecondaryButton>
-          </div>
-        </Card>
-      )}
-      {item.type === 'document' && <DocumentSection item={item} user={user} canEdit={canEdit} />}
+      {item.type === 'document' && <DocumentSection item={item} user={user} canEdit={canEdit} editing />}
       <CustomFieldsCard item={item} user={user} canEdit={canEdit} />
+      <PrimaryButton onClick={() => setEditing(false)}>{item.type === 'checklist' ? 'Back to checklist' : 'Done editing'}</PrimaryButton>
       {canEdit && (
         <SecondaryButton danger onClick={() => setConfirmDelete(true)}>
           Delete this item
