@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   CalendarCheck,
@@ -7,7 +7,7 @@ import {
   FileText,
   Home,
   Inbox,
-  List,
+  LayoutGrid,
   Plus,
   RefreshCw,
   Search,
@@ -355,29 +355,47 @@ export function RoundCheck({ checked, onChange, label }: { checked: boolean; onC
 
 const BAR_TABS: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
   { to: '/', label: 'Today', icon: Home, end: true },
-  { to: '/items', label: 'Items', icon: List },
+  { to: '/home', label: 'Home', icon: LayoutGrid },
   { to: '/add', label: 'Add', icon: Plus },
   { to: '/search', label: 'Search', icon: Search },
   { to: '/docs', label: 'Docs', icon: FileText },
 ];
 
+/** Pages that belong to the Home tab, so it stays lit while you are in them. */
+const HOME_PATHS = ['/home', '/items', '/chores', '/checklists', '/things'];
+
+/** The Add sheet type to preselect when the + is tapped from a section page. */
+export function addTypeFor(path: string): string | null {
+  if (path.startsWith('/chores') || path === '/items/chore') return 'chore';
+  if (path.startsWith('/checklists') || path === '/items/checklist') return 'template';
+  if (path.startsWith('/things') || path === '/items/vehicle' || path === '/items/asset') return 'thing';
+  if (path.startsWith('/docs')) return 'document';
+  const m = /^\/items\/(reminder|bill|note)$/.exec(path);
+  return m ? m[1]! : null;
+}
+
 export function BottomBar() {
+  const { pathname } = useLocation();
+  const addType = addTypeFor(pathname);
   return (
     <nav aria-label="Main" className="relative z-20 shrink-0 border-t border-line bg-page/90 px-4 pt-1.5 pb-[calc(0.25rem+env(safe-area-inset-bottom))] backdrop-blur-xl">
       <ul className="mx-auto flex max-w-xl items-center justify-between">
         {BAR_TABS.map(({ to, label, icon: Icon, end }) => (
           <li key={to}>
             <NavLink
-              to={to}
+              to={label === 'Add' && addType ? `/add?type=${addType}` : to}
               end={end}
               aria-label={label}
-              className={({ isActive }) =>
+              className={({ isActive: active }) => {
+                const isActive = active || (label === 'Home' && HOME_PATHS.some((p) => pathname.startsWith(p)));
+                return (
                 label === 'Add'
                   ? 'inline-flex size-12 items-center justify-center rounded-full bg-accent text-on-accent'
                   : `inline-flex size-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] ${
                       isActive ? 'text-accent' : 'text-ink-2'
                     }`
-              }
+                );
+              }}
             >
               <Icon size={label === 'Add' ? 24 : 20} {...ICON} aria-hidden="true" />
               {label !== 'Add' && <span>{label}</span>}

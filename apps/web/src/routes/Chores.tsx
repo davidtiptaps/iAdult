@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
 import {
-  checklistProgress, choresInRoom, completeChore, getWeeklyProgress, listChores, listRooms, moveRoom, renameRoomList, ROOM_LIST_TYPE, savedRooms, seasonOf,
-  stepsOf, toggleChecklistItem, undoCompletion, weekStart, type Item, type Repeat,
+  choresInRoom, completeChore, getWeeklyProgress, listChores, listRooms, moveRoom, renameRoomList, ROOM_LIST_TYPE, savedRooms, seasonOf,
+  undoCompletion, weekStart, type Item, type Repeat,
 } from '@iadult/shared';
 import { v7 as uuidv7 } from 'uuid';
 import { useMe, usePeople } from '../lib/auth';
@@ -11,7 +10,7 @@ import { createItem, deleteItem, updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
 import { localToday } from './Today';
 import { RepeatPicker } from '../components/Pickers';
-import { Avatar, Card, ConfirmSheet, DarkCard, EmptyState, fieldCls, Header, HeroCard, ListRow, Page, PrimaryButton, ProgressBar, RoundCheck, SecondaryButton, Sheet, Tabs } from '../components/ui';
+import { Avatar, Card, ConfirmSheet, EmptyState, fieldCls, Header, HeroCard, ListRow, Page, PrimaryButton, ProgressBar, RoundCheck, SecondaryButton, Sheet, Tabs } from '../components/ui';
 
 const ALL = 'All';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -21,7 +20,6 @@ export function Chores() {
   const people = usePeople().data ?? [];
   const user = useLocalUser();
   const chores = useItems('chore');
-  const lists = useItems('checklist');
   const [room, setRoom] = useState(ALL);
   const [adding, setAdding] = useState(false);
   const blank = { title: '', room: '', due: localToday(), assigneeId: '', mode: 'fixed', seasonOn: false, from: '04', to: '10' };
@@ -29,7 +27,6 @@ export function Chores() {
   const [editId, setEditId] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteListId, setDeleteListId] = useState<string | null>(null);
   const roomItems = useItems(ROOM_LIST_TYPE);
   const [repeat, setRepeat] = useState<Repeat | null>(null);
   const [toast, setToast] = useState<{ itemId: string; completionId: string } | null>(null);
@@ -37,7 +34,7 @@ export function Chores() {
   const canEdit = !!me && me.user.role !== 'viewer';
   const byId = new Map(people.map((p) => [p.id, p]));
   const rooms = useMemo(() => listRooms(chores ?? [], [], savedRooms(roomItems ?? [])), [chores, roomItems]);
-  if (!chores || !lists || !roomItems) return null;
+  if (!chores || !roomItems) return null;
   const rows = listChores(chores, { today, roomId: room === ALL ? null : room });
   const progress = getWeeklyProgress(chores, weekStart(today));
   const find = (id: string) => chores.find((c) => c.id === id)!;
@@ -59,7 +56,6 @@ export function Chores() {
 
   const lastDay = (mm: string) => String(new Date(Date.UTC(2025, Number(mm), 0)).getUTCDate()).padStart(2, '0');
   const seasonData = () => (form.seasonOn ? { season: { from: `${form.from}-01`, to: `${form.to}-${lastDay(form.to)}` } } : {});
-  const openAdd = () => { setEditId(null); setForm(blank); setRepeat(null); setAdding(true); };
   const openEdit = (id: string) => {
     const c = find(id);
     const se = seasonOf(c.data);
@@ -104,10 +100,9 @@ export function Chores() {
     if (room === from) setRoom(to.trim());
   };
 
-  const activeLists = lists.filter((l) => !l.archivedAt);
   return (
     <Page>
-      <Header title="Home & chores" subtitle="Keep the house running" />
+      <Header title="Chores" subtitle="Keep the house running" back />
       <HeroCard className="space-y-2">
         <p className="text-sm opacity-80">This week</p>
         <h2 className="text-xl font-bold">{progress.done} of {progress.total} done</h2>
@@ -139,7 +134,7 @@ export function Chores() {
           </ul>
         </Card>
       ) : (
-        <EmptyState title="No chores here" text="Add one to start the week." />
+        <EmptyState title="No chores here" text="Tap the orange plus to add one." />
       )}
       {toast && (
         <div role="status" className="flex items-center justify-between rounded-card bg-dark-card p-3 text-on-dark">
@@ -159,42 +154,7 @@ export function Chores() {
         </div>
       )}
       {canEdit && <SecondaryButton onClick={() => setManaging(true)}>Manage rooms</SecondaryButton>}
-      {canEdit && <PrimaryButton onClick={openAdd}><Plus size={18} className="mr-1 inline" aria-hidden /> Add chore</PrimaryButton>}
 
-      {activeLists.map((list) => {
-        const cp = checklistProgress(list.data);
-        return (
-          <DarkCard key={list.id} className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold">{list.title}</h2>
-              <span className="text-sm opacity-80">{cp.done} / {cp.total}</span>
-            </div>
-            <ProgressBar value={cp.total ? cp.done / cp.total : 0} label={`${list.title} progress`} tone="accent" />
-            <p className="text-sm opacity-90">{cp.next ? `Next: ${cp.next.text}` : 'All steps done'}</p>
-            <ul>
-              {stepsOf(list.data).map((s) => (
-                <li key={s.id} className="flex min-h-11 items-center gap-3">
-                  <RoundCheck checked={s.done} label={s.text} onChange={() => user && canEdit && void updateItem(user, list.id, { data: toggleChecklistItem(list.data, s.id) as Item['data'] })} />
-                  <span className={s.done ? 'line-through opacity-60' : ''}>{s.text}</span>
-                </li>
-              ))}
-            </ul>
-            {canEdit && (
-              <button type="button" aria-label={`Delete checklist ${list.title}`} className="min-h-11 text-sm font-semibold underline" onClick={() => setDeleteListId(list.id)}>
-                Delete checklist
-              </button>
-            )}
-          </DarkCard>
-        );
-      })}
-      <ConfirmSheet
-        open={!!deleteListId}
-        title="Delete this checklist?"
-        text="It will be removed for everyone in the household."
-        confirmLabel="Delete checklist"
-        onCancel={() => setDeleteListId(null)}
-        onConfirm={() => { if (user && deleteListId) void deleteItem(user, deleteListId); setDeleteListId(null); }}
-      />
 
       <Sheet open={adding} title={editId ? 'Edit chore' : 'Add chore'} onClose={() => setAdding(false)}>
         <div className="space-y-3">

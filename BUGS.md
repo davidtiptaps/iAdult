@@ -23,4 +23,10 @@ Every P0 and P1 fix ships with a regression test.
 
 ## Open
 
-(none)
+### BUG-001: lit tab label fails colour contrast
+- Priority: P3
+- Version: 2.3.0
+- Device: all (axe check in e2e)
+- Steps: open any tab, run axe
+- Expected: the lit tab label meets 4.5:1 contrast
+- Actual: the brand orange label on the light page is too faint; the app-shell e2e excludes it for now
