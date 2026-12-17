@@ -1,11 +1,10 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
 import type { Item } from '@iadult/shared';
 import { useMe, usePeople } from '../lib/auth';
 import { useItems } from '../lib/store/hooks';
 import { updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
-import { Avatar, Card, EmptyState, Header, IconButton, ListRow, Page, RoundCheck, Tabs } from '../components/ui';
+import { Avatar, Card, EmptyState, Header, ListRow, Page, RoundCheck, Tabs } from '../components/ui';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -70,7 +69,7 @@ export function Items() {
   const tabs = ['All', ...types.map(cap)];
   return (
     <Page>
-      <Header title="Items" subtitle={all ? `${all.length} in your household` : undefined} action={<IconButton icon={Plus} label="Add" to="/add" />} />
+      <Header title="Items" subtitle={all ? `${all.length} in your household` : undefined} />
       <Link className="block text-base font-semibold text-accent" to="/things">Cars and things →</Link>
       <Tabs
         label="Item types"
