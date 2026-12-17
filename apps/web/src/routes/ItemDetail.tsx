@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { checklistProgress, completeReminder, isYmd, snoozeReminder, stepsOf, toggleChecklistItem, type Item, type Repeat } from '@iadult/shared';
+import { checklistProgress, completeChore, completeReminder, isYmd, snoozeReminder, stepsOf, toggleChecklistItem, type Item, type Repeat } from '@iadult/shared';
 import { useMe } from '../lib/auth';
 import { localToday } from './Today';
 import { useItem } from '../lib/store/hooks';
@@ -11,9 +11,11 @@ import { DocumentSection } from './DocumentSection';
 import { ThingDetail } from './ThingDetail';
 import { VehicleDetail } from './VehicleDetail';
 import { CustomFieldsCard } from '../components/CustomFieldsCard';
+import { v7 as uuidv7 } from 'uuid';
 import { Card, ConfirmSheet, DarkCard, EmptyState, fieldCls, Header, Page, PrimaryButton, ProgressBar, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
 
 const VIS: Record<string, string> = { household: 'Everyone in the household', private: 'Only me', shared: 'People I chose' };
+const TYPE_NAMES: Record<string, string> = { reminder: 'Reminder', chore: 'Chore', bill: 'Bill', note: 'Note', document: 'Document', checklist: 'Checklist' };
 
 export function ItemDetail() {
   const { id } = useParams();
@@ -23,6 +25,7 @@ export function ItemDetail() {
   const item = useItem(id);
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
+  const [amount, setAmount] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [newStep, setNewStep] = useState('');
   const [editing, setEditing] = useState(false);
@@ -30,6 +33,7 @@ export function ItemDetail() {
     if (item) {
       setTitle(item.title);
       setNotes(item.notes ?? '');
+      setAmount(typeof item.data.amount === 'number' ? String(item.data.amount) : '');
     }
   }, [item?.id]);
   if (item === undefined) return null;
@@ -88,7 +92,7 @@ export function ItemDetail() {
           <ul>
             {stepsOf(item.data).map((s) => (
               <li key={s.id} className="flex min-h-11 items-center gap-3">
-                <RoundCheck checked={s.done} label={s.text} onChange={() => canEdit && void updateItem(user, item.id, { data: toggleChecklistItem(item.data, s.id) as Item['data'] })} />
+                <RoundCheck onDark checked={s.done} label={s.text} onChange={() => canEdit && void updateItem(user, item.id, { data: toggleChecklistItem(item.data, s.id) as Item['data'] })} />
                 <span className={s.done ? 'line-through opacity-60' : ''}>{s.text}</span>
               </li>
             ))}
@@ -116,12 +120,12 @@ export function ItemDetail() {
     <Page>
       <Header
         title={item.title}
-        subtitle={`${item.type} · ${VIS[item.visibility] ?? item.visibility}`}
+        subtitle={`${TYPE_NAMES[item.type] ?? item.type} · ${VIS[item.visibility] ?? item.visibility}`}
         back
-              />
+      />
       <Card className="space-y-4">
         <label className="block">
-          <span className="mb-1 block text-sm text-ink-2">Name</span>
+          <span className="mb-1 block font-medium">Name</span>
           <input
             className={fieldCls}
             value={title}
@@ -130,9 +134,28 @@ export function ItemDetail() {
             onBlur={() => title.trim() && title !== item.title && void updateItem(user, item.id, { title: title.trim() })}
           />
         </label>
+        {item.type === 'bill' && (
+          <label className="block">
+            <span className="mb-1 block font-medium">Amount</span>
+            <input
+              className={fieldCls}
+              inputMode="decimal"
+              placeholder="e.g. 45.00"
+              value={amount}
+              disabled={!canEdit}
+              onChange={(e) => setAmount(e.target.value)}
+              onBlur={() => {
+                const rest = Object.fromEntries(Object.entries(item.data).filter(([k]) => k !== 'amount'));
+                const n = Number(amount.replace(',', '.'));
+                if (amount.trim() === '') { if (item.data.amount !== undefined) void updateItem(user, item.id, { data: rest }); }
+                else if (Number.isFinite(n) && n >= 0 && n !== item.data.amount) void updateItem(user, item.id, { data: { ...rest, amount: n } });
+              }}
+            />
+          </label>
+        )}
         {item.type !== 'document' && (
         <label className="block">
-          <span className="mb-1 block text-sm text-ink-2">Due date</span>
+          <span className="mb-1 block font-medium">Due date</span>
           <input
             className={fieldCls}
             type="date"
@@ -156,7 +179,7 @@ export function ItemDetail() {
           />
         )}
         <label className="block">
-          <span className="mb-1 block text-sm text-ink-2">Notes</span>
+          <span className="mb-1 block font-medium">Notes</span>
           <textarea
             className={`${fieldCls} min-h-24`}
             value={notes}
@@ -170,18 +193,32 @@ export function ItemDetail() {
             <RoundCheck checked={item.status === 'done'} label="Done" onChange={(v) => void updateItem(user, item.id, { status: v ? 'done' : 'open' })} />
             Done
           </span>
-          <Toggle checked={item.pinned} label="Pin to Today" onChange={(v) => void updateItem(user, item.id, { pinned: v })} />
+          <span className="flex items-center gap-2">
+            Pin to Today
+            <Toggle checked={item.pinned} label="Pin to Today" onChange={(v) => void updateItem(user, item.id, { pinned: v })} />
+          </span>
         </div>
       </Card>
       {item.type === 'checklist' && stepsCard}
       {item.type === 'checklist' && <SecondaryButton onClick={() => setEditing(false)}>Back to checklist</SecondaryButton>}
       {item.type !== 'document' && isYmd(item.data.dueDate) && item.status !== 'done' && (
         <Card className="space-y-3">
-          <h2 className="text-base font-semibold">Reminder</h2>
-          <PrimaryButton onClick={() => void updateItem(user, item.id, completeReminder(item.data, localToday()) as Partial<Item>)}>Mark done</PrimaryButton>
-          <div className="grid grid-cols-2 gap-3">
-            <SecondaryButton onClick={() => void updateItem(user, item.id, { data: snoozeReminder(item.data, localToday(), 1) as Item['data'] })}>Snooze 1 day</SecondaryButton>
-            <SecondaryButton onClick={() => void updateItem(user, item.id, { data: snoozeReminder(item.data, localToday(), 7) as Item['data'] })}>Snooze 1 week</SecondaryButton>
+          <h2 className="text-base font-semibold">{item.type === 'chore' ? 'Chore' : 'Reminder'}</h2>
+          <PrimaryButton
+            onClick={() => {
+              if (item.type === 'chore') {
+                // Chores keep their completion history and rotation, like ticking them on the Chores page.
+                const patch = completeChore(item, { by: user.id, at: Date.now(), today: localToday(), id: uuidv7() });
+                void updateItem(user, item.id, { data: patch.data as Item['data'], assigneeId: patch.assigneeId, status: patch.status });
+              } else void updateItem(user, item.id, completeReminder(item.data, localToday()) as Partial<Item>);
+            }}
+          >
+            Mark done
+          </PrimaryButton>
+          <div className="flex items-center gap-3">
+            <span className="shrink-0 text-sm text-ink-2">Snooze</span>
+            <SecondaryButton onClick={() => void updateItem(user, item.id, { data: snoozeReminder(item.data, localToday(), 1) as Item['data'] })}>1 day</SecondaryButton>
+            <SecondaryButton onClick={() => void updateItem(user, item.id, { data: snoozeReminder(item.data, localToday(), 7) as Item['data'] })}>1 week</SecondaryButton>
           </div>
         </Card>
       )}
@@ -201,7 +238,7 @@ export function ItemDetail() {
         onConfirm={() => {
           setConfirmDelete(false);
           void deleteItem(user, item.id);
-          navigate('/items');
+          navigate(item.type === 'chore' ? '/chores' : '/home');
         }}
       />
     </Page>

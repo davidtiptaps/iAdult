@@ -19,6 +19,12 @@ import { AssigneePicker, RepeatPicker, VisibilitySheet, type AssignValue, type V
 const ICONS = { reminder: Bell, document: FileText, chore: Home, thing: CarFront, vehiclelog: Car, bill: Receipt, note: StickyNote, template: ListChecks } as const;
 const OPTIONS = (Object.keys(ICONS) as QuickType[]).map((value) => ({ value, label: QUICK_LABELS[value], icon: ICONS[value] }));
 
+/** "week", "2 weeks", "month", "3 months": reads after "every". */
+function everyText(r: Repeat): string {
+  if (r.unit === 'days' && r.n % 7 === 0) return r.n === 7 ? 'week' : `${r.n / 7} weeks`;
+  return r.n === 1 ? r.unit.replace(/s$/, '') : `${r.n} ${r.unit}`;
+}
+
 export function Add() {
   const me = useMe().data;
   const people = usePeople().data ?? [];
@@ -66,6 +72,7 @@ export function Add() {
     setDue(d.dueDate ?? '');
     setRepeat(d.repeat);
   };
+  const suggestionApplied = !!suggestion?.repeat && !!repeat && repeat.n === suggestion.repeat.n && repeat.unit === suggestion.repeat.unit;
   const applySuggestion = () => {
     if (!suggestion) return;
     setRepeat(suggestion.repeat);
@@ -132,7 +139,8 @@ export function Add() {
     const q = quickItem(kind, { title, dueDate: due, repeat, amount: amount.trim() === '' ? null : +amount, notes });
     if (kind === 'chore' && room.trim()) q.data.room = room.trim();
     const created = await createItem(user, { type: q.type, title: q.title, status: 'open', data: q.data as Item['data'], ...vis, ...assign });
-    done(`/item/${created.id}`);
+    // A new chore lands on the Chores page, where it is ticked off and edited.
+    done(kind === 'chore' ? '/chores' : `/item/${created.id}`);
   };
 
   const createList = async () => {
@@ -218,7 +226,12 @@ export function Add() {
                     <datalist id="add-chore-rooms">{rooms.map((r) => <option key={r} value={r} />)}</datalist>
                   </label>
                 )}
-                {kind === 'bill' && <input className={fieldCls} aria-label="Amount" inputMode="decimal" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} />}
+                {kind === 'bill' && (
+                  <label className="block">
+                    <span className="mb-1 block font-medium">Amount (optional)</span>
+                    <input className={fieldCls} inputMode="decimal" placeholder="e.g. 45.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                  </label>
+                )}
                 {kind !== 'note' && (
                   <label className="block">
                     <span className="mb-1 block font-medium">Due date</span>
@@ -226,8 +239,9 @@ export function Add() {
                   </label>
                 )}
                 {suggestion && (suggestion.repeat || suggestion.everyMiles) && title.trim() && (
-                  <SecondaryButton onClick={applySuggestion}>
-                    Suggested: every {suggestion.repeat ? `${suggestion.repeat.n} ${suggestion.repeat.unit}` : ''}
+                  <SecondaryButton onClick={applySuggestion} disabled={suggestionApplied}>
+                    {suggestionApplied ? '✓ Repeats every ' : 'Use suggested: every '}
+                    {suggestion.repeat ? everyText(suggestion.repeat) : ''}
                     {suggestion.everyMiles ? ` or ${suggestion.everyMiles.toLocaleString()} mi` : ''}
                   </SecondaryButton>
                 )}

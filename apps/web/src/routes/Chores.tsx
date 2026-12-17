@@ -158,21 +158,36 @@ export function Chores() {
 
       <Sheet open={adding} title={editId ? 'Edit chore' : 'Add chore'} onClose={() => setAdding(false)}>
         <div className="space-y-3">
-          <input className={fieldCls} aria-label="Chore name" placeholder="What needs doing?" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-          <input className={fieldCls} aria-label="Room" list="chore-rooms" placeholder="Room" value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} />
+          <label className="block">
+            <span className="mb-1 block font-medium">What needs doing?</span>
+            <input className={fieldCls} placeholder="e.g. Wipe counters" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block font-medium">Room</span>
+            <input className={fieldCls} list="chore-rooms" placeholder="e.g. Kitchen" value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} />
+          </label>
           <datalist id="chore-rooms">{rooms.map((r) => <option key={r} value={r} />)}</datalist>
-          <input className={fieldCls} aria-label="First due date" type="date" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} />
+          <label className="block">
+            <span className="mb-1 block font-medium">{editId ? 'Next due' : 'First due date'}</span>
+            <input className={fieldCls} type="date" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} />
+          </label>
           <RepeatPicker value={repeat} onChange={setRepeat} />
           {repeat && (
-            <select className={fieldCls} aria-label="Schedule type" value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })}>
-              <option value="fixed">Fixed schedule</option>
-              <option value="after">Days after it is done</option>
-            </select>
+            <label className="block">
+              <span className="mb-1 block font-medium">Next date counts from</span>
+              <select className={fieldCls} value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })}>
+                <option value="fixed">The due date (fixed schedule)</option>
+                <option value="after">The day it is done</option>
+              </select>
+            </label>
           )}
-          <select className={fieldCls} aria-label="Assignee" value={form.assigneeId} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}>
-            <option value="">Nobody</option>
-            {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          <label className="block">
+            <span className="mb-1 block font-medium">Who does this?</span>
+            <select className={fieldCls} value={form.assigneeId} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}>
+              <option value="">Nobody</option>
+              {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" checked={form.seasonOn} onChange={(e) => setForm({ ...form, seasonOn: e.target.checked })} /> Only in season
           </label>

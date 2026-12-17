@@ -59,7 +59,25 @@ async function run(): Promise<void> {
     await applyPull(pulled);
     setState('synced');
   } catch (e) {
+    // The store was closed mid-run (sign-out, or a quick close and reopen): not a network problem.
+    if ((e as { name?: string } | null)?.name === 'DatabaseClosedError') {
+      setState('synced');
+      // A newer store is open: run again on it once this run has finished.
+      setTimeout(() => {
+        const next = tryStore();
+        if (next && next !== db) void syncNow();
+      }, 0);
+      return;
+    }
     setState(e instanceof ApiError ? 'synced' : 'offline');
+  }
+}
+
+function tryStore() {
+  try {
+    return store();
+  } catch {
+    return null;
   }
 }
 

@@ -34,7 +34,7 @@ export function Checklists() {
             <ul>
               {stepsOf(list.data).map((s) => (
                 <li key={s.id} className="flex min-h-11 items-center gap-3">
-                  <RoundCheck checked={s.done} label={s.text} onChange={() => user && canEdit && void updateItem(user, list.id, { data: toggleChecklistItem(list.data, s.id) as Item['data'] })} />
+                  <RoundCheck onDark checked={s.done} label={s.text} onChange={() => user && canEdit && void updateItem(user, list.id, { data: toggleChecklistItem(list.data, s.id) as Item['data'] })} />
                   <span className={s.done ? 'line-through opacity-60' : ''}>{s.text}</span>
                 </li>
               ))}
