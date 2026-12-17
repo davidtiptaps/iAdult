@@ -14,7 +14,7 @@
   - `pnpm e2e [name]`: Playwright WebKit + Chromium at 390x844, axe check, temp data per run (ports 8799/4179).
   - APP_ENV dev/test/staging/prod with a hardened real-data guard (resolve + realpath, UNC, junctions).
   - Deterministic seed (refuses prod/staging). `pnpm release -Version x.y.z [-WhatIf]`: steps 1-2 real, 3-7 stubs for doc 03.
-  - CHANGELOG.md, BUGS.md, v0.1 backlog in tasks/backlog.md.
+  - CHANGELOG.md, BUGS.md, v0.1 backlog archived in docs/archive/v0.1-backlog.md.
 
 - Doc 03 (order 009): one process serves PWA + API (`/api`), DATA_DIR layout (db, files, keys, backups, logs), .env loading, secrets + VAPID keys generated once, daily log files, richer /health, security headers, loopback-only bind, PUBLIC_URL host warning, API version check (426).
   - Backups: nightly (after 03:00, catches up after sleep), checksum manifest, mirror dir, prune; `iadult backup | restore | doctor` (`pnpm --filter @iadult/server cli ...`, `scripts\windows\iadult.cmd`); pre-migration copy; tested round trip. 87 tests + e2e pass.
