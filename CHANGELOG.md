@@ -4,6 +4,7 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
+- 2.2.11: "New checklist" now lives in the + Add sheet (tab bar) and is gone from the Today/Chores page; the Winter prep, Spring cleaning and Moving ready-made checklists are no longer offered.
 - 2.2.10: removed the extra + button at the top of the Items page (the + in the tab bar does the same thing).
 - 2.2.9: you can now make your own checklist (name + steps) and add as many as you like; any checklist, including the ready-made ones, can be deleted after a confirm.
 - 2.2.8: a little more space under the tab bar; removed the layout numbers from About.

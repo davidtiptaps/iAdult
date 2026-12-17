@@ -8,7 +8,7 @@ import { useItems } from '../lib/store/hooks';
 import { syncNow } from '../lib/store/sync';
 import { fieldCls, PrimaryButton, SecondaryButton, Sheet } from '../components/ui';
 import {
-  addMaintenanceRule, CHECKLIST_TEMPLATES, cloneChecklistTemplate, completeService, logOdometer, MAINTENANCE_PRESETS, QUICK_LABELS, quickItem,
+  addMaintenanceRule, newChecklist, completeService, logOdometer, MAINTENANCE_PRESETS, QUICK_LABELS, quickItem,
   rulesOf, suggestDefaults, type Item, type QuickType, type Repeat,
 } from '@iadult/shared';
 import { localToday } from './Today';
@@ -39,6 +39,7 @@ export function Add() {
   const [vehicleId, setVehicleId] = useState('');
   const [odo, setOdo] = useState('');
   const [service, setService] = useState('');
+  const [steps, setSteps] = useState('');
   const suggestion = useMemo(() => (kind ? suggestDefaults(kind, { title, today }) : null), [kind, title, today]);
   const close = () => nav(-1);
   const [saving, setSaving] = useState(false);
@@ -123,12 +124,17 @@ export function Add() {
     done();
   };
 
-  const fromTemplate = async (id: string) => {
-    if (!user) return;
-    const t = cloneChecklistTemplate(id, () => crypto.randomUUID());
-    if (!t) return;
-    await createItem(user, { type: 'checklist', title: t.title, status: 'open', data: t.data as Item['data'], ...vis });
-    done('/chores');
+  const createList = async () => {
+    if (!user || saving) return;
+    const c = newChecklist(title, steps, () => crypto.randomUUID());
+    if (!c) return;
+    setSaving(true);
+    try {
+      await createItem(user, { type: 'checklist', title: c.title, status: 'open', data: c.data as Item['data'], ...vis });
+      done('/chores');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const heading = kind ? QUICK_LABELS[kind] : 'Add';
@@ -155,14 +161,9 @@ export function Add() {
         )}
         {kind === 'template' && (
           <div className="space-y-3">
-            <p className="text-ink-2">Pick a ready-made to-do list. You tick the steps off on the Chores page.</p>
-          <ul className="space-y-2">
-            {Object.entries(CHECKLIST_TEMPLATES).map(([id, t]) => (
-              <li key={id}>
-                <SecondaryButton onClick={() => void fromTemplate(id)}>{t.name} ({t.steps.length} steps)</SecondaryButton>
-              </li>
-            ))}
-          </ul>
+            <input className={fieldCls} autoFocus aria-label="Checklist name" placeholder="Name, e.g. Holiday packing" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <textarea className={fieldCls} aria-label="Steps, one per line" rows={6} placeholder="One step per line" value={steps} onChange={(e) => setSteps(e.target.value)} />
+            <PrimaryButton disabled={!title.trim() || saving} onClick={() => void createList()}>Create checklist</PrimaryButton>
           </div>
         )}
         {kind === 'thing' && user && <ThingForm user={user} onSaved={(v) => done(`/item/${v.id}`)} />}
