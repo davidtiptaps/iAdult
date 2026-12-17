@@ -106,7 +106,7 @@ export function Tabs({
   label: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="-mx-page flex gap-5 overflow-x-auto px-page">
+    <div role="tablist" aria-label={label} className="-mx-page flex gap-5 overflow-x-auto px-page [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((t) => (
         <button
           key={t}
@@ -178,7 +178,7 @@ export function Chip({
       ? 'bg-warn-chip text-on-warn-chip'
       : selected
         ? 'bg-dark-card text-on-dark'
-        : 'bg-page text-ink-2';
+        : 'border border-line bg-page text-ink-2';
   const base = `inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${cls}`;
   if (onClick) {
     return (
@@ -332,7 +332,7 @@ export function ListRow({
   );
 }
 
-export function RoundCheck({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function RoundCheck({ checked, onChange, label, onDark = false }: { checked: boolean; onChange: (v: boolean) => void; label: string; onDark?: boolean }) {
   return (
     <button
       type="button"
@@ -344,7 +344,9 @@ export function RoundCheck({ checked, onChange, label }: { checked: boolean; onC
     >
       <span
         className={`inline-flex size-6 items-center justify-center rounded-full border-2 ${
-          checked ? 'border-dark-card bg-dark-card text-on-dark' : 'border-ink-2'
+          onDark
+            ? checked ? 'border-accent bg-accent text-on-accent' : 'border-on-dark-2'
+            : checked ? 'border-dark-card bg-dark-card text-on-dark' : 'border-ink-2'
         }`}
       >
         {checked && <Check size={14} {...ICON} aria-hidden="true" />}
@@ -577,12 +579,13 @@ export function PrimaryButton({
   );
 }
 
-export function SecondaryButton({ children, onClick, danger, type = 'button' }: { children: ReactNode; onClick?: () => void; danger?: boolean; type?: 'button' | 'submit' }) {
+export function SecondaryButton({ children, onClick, danger, disabled, type = 'button' }: { children: ReactNode; onClick?: () => void; danger?: boolean; disabled?: boolean; type?: 'button' | 'submit' }) {
   return (
     <button
       type={type}
       onClick={onClick}
-      className={`inline-flex min-h-11 w-full items-center justify-center rounded-full border border-line bg-card px-6 text-base font-medium ${danger ? 'text-danger' : 'text-ink'}`}
+      disabled={disabled}
+      className={`inline-flex min-h-11 w-full items-center justify-center rounded-full border border-line bg-card px-4 text-base font-medium disabled:opacity-70 ${danger ? 'text-danger' : 'text-ink'}`}
     >
       {children}
     </button>

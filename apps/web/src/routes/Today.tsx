@@ -11,6 +11,9 @@ import { Avatar, Card, EmptyState, Header, HeroCard, IconButton, Page, ProgressB
 
 const ICONS: Record<string, LucideIcon> = { bell: Bell, broom: Brush, 'file-text': FileText, car: Car, receipt: Receipt };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Tab names on Today: plural, in everyday words. */
+const TAB_NAMES: Record<string, string> = { reminder: 'Reminders', chore: 'Chores', bill: 'Bills', document: 'Docs', vehicle: 'Cars', asset: 'Things', checklist: 'Checklists', note: 'Notes' };
+const tabName = (type: string) => TAB_NAMES[type] ?? cap(type);
 
 /** Today as YYYY-MM-DD in the phone's own time zone. */
 export function localToday(d = new Date()): string {
@@ -42,8 +45,8 @@ export function Today() {
   if (!dash || !user) return null;
 
   const types = [...new Set(dash.tiles.map((t) => byId.get(t.id)?.type ?? 'reminder'))].sort();
-  const tabs = ['All', ...types.map(cap)];
-  const tiles = dash.tiles.filter((t) => tab === 'All' || cap(byId.get(t.id)?.type ?? '') === tab);
+  const tabs = ['All', ...types.map(tabName)];
+  const tiles = dash.tiles.filter((t) => tab === 'All' || tabName(byId.get(t.id)?.type ?? 'reminder') === tab);
   const patch = (id: string, f: (i: Item) => Partial<Item>) => {
     const it = byId.get(id);
     if (it) void updateItem(user, id, f(it) as never);

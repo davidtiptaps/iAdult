@@ -41,7 +41,7 @@ export function VehicleDetail({ item, user, canEdit }: { item: Item; user: Local
           <p className="text-base">No maintenance set up yet. Add one below.</p>
         )}
       </HeroCard>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="space-y-3">
         <Card className="space-y-2">
           <p className="text-sm text-ink-2">Odometer</p>
           <p className="text-xl font-bold">{odo != null ? `${odo.toLocaleString('en-US')} mi` : '—'}</p>

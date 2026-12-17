@@ -72,10 +72,10 @@ export function NewDocument() {
         <Card className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <SecondaryButton onClick={() => cam.current?.click()}>
-              <Camera size={18} strokeWidth={1.8} aria-hidden="true" className="mr-2" /> Take photo
+              <Camera size={18} strokeWidth={1.8} aria-hidden="true" className="mr-1.5 shrink-0" /> <span className="whitespace-nowrap">Take photo</span>
             </SecondaryButton>
             <SecondaryButton onClick={() => pick.current?.click()}>
-              <FileUp size={18} strokeWidth={1.8} aria-hidden="true" className="mr-2" /> Choose file
+              <FileUp size={18} strokeWidth={1.8} aria-hidden="true" className="mr-1.5 shrink-0" /> <span className="whitespace-nowrap">Choose file</span>
             </SecondaryButton>
           </div>
           <input ref={cam} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo" onChange={(e) => void add(e.target.files)} />

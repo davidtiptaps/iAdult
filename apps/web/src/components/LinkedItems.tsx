@@ -23,12 +23,12 @@ export function LinkedItems({ thingId, user, canEdit }: { thingId: string; user:
     <Card className="space-y-3">
       <h2 className="text-base font-semibold">Reminders and documents</h2>
       {rows.length ? (
-        <ul>{rows.map((i) => <ListRow key={i.id} title={i.title} subtitle={`${i.type}${typeof i.data.dueDate === 'string' ? ` · due ${i.data.dueDate}` : ''}`} onClick={() => nav(`/item/${i.id}`)} />)}</ul>
+        <ul>{rows.map((i) => <ListRow key={i.id} title={i.title} subtitle={`${i.type.charAt(0).toUpperCase()}${i.type.slice(1)}${typeof i.data.dueDate === 'string' ? ` · due ${i.data.dueDate}` : ''}`} onClick={() => nav(`/item/${i.id}`)} />)}</ul>
       ) : <p className="text-sm text-ink-2">Nothing attached yet.</p>}
       {canEdit && (
-        <div className="grid grid-cols-2 gap-3">
-          <SecondaryButton onClick={() => setOpen(true)}>Add reminder</SecondaryButton>
-          <SecondaryButton onClick={() => nav(`/docs/new?thing=${thingId}`)}>Attach document</SecondaryButton>
+        <div className="space-y-3">
+          <SecondaryButton onClick={() => setOpen(true)}>+ Add reminder</SecondaryButton>
+          <SecondaryButton onClick={() => nav(`/docs/new?thing=${thingId}`)}>+ Add document</SecondaryButton>
         </div>
       )}
       <Sheet open={open} title="Add reminder" onClose={() => setOpen(false)}>

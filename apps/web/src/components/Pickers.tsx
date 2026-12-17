@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import type { ItemDto, Person, Visibility } from '../lib/types';
 import type { Repeat } from '@iadult/shared';
 import { fieldCls } from './ui';
-import { Avatar, btnPrimary, btnSecondary, inputCls, muted } from './Avatar';
+import { Avatar, btnPrimary, btnSecondary, muted } from './Avatar';
 
 export interface VisibilityValue {
   visibility: Visibility;
@@ -127,7 +127,7 @@ export function AssigneePicker({
       <legend className="mb-1 font-medium">Who does this?</legend>
       <select
         aria-label="Assignee"
-        className={inputCls}
+        className={fieldCls}
         disabled={rotating}
         value={value.assigneeId ?? ''}
         onChange={(e) => onChange({ ...value, assigneeId: e.target.value || null })}
@@ -137,6 +137,7 @@ export function AssigneePicker({
           <option key={p.id} value={p.id}>{p.name}</option>
         ))}
       </select>
+      {people.length >= 2 && (
       <label className="flex min-h-[44px] items-center gap-3">
         <input
           type="checkbox"
@@ -146,6 +147,7 @@ export function AssigneePicker({
         />
         Alternate weekly between chosen people
       </label>
+      )}
       {rotating && (
         <ul aria-label="Rotation" className="ml-8">
           {people.map((p) => (
@@ -168,11 +170,12 @@ export function AssigneePicker({
         </ul>
       )}
       <div id={id}>
-        <span className="mb-1 block text-sm font-medium">Watchers (get a quiet notice only when overdue)</span>
+        <span className="mb-1 block font-medium">Watchers</span>
+        <span className={`mb-2 block text-sm ${muted}`}>They get a quiet notice only when it is overdue.</span>
         <ul className="flex flex-wrap gap-2">
           {people.map((p) => (
             <li key={p.id}>
-              <label className="flex min-h-[44px] items-center gap-2 rounded-lg border border-line px-3">
+              <label className="flex min-h-[44px] items-center gap-2 rounded-full border border-line bg-card px-4">
                 <input
                   type="checkbox"
                   checked={value.watcherIds.includes(p.id)}

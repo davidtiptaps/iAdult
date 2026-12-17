@@ -8,12 +8,20 @@ import { Avatar, Card, EmptyState, Header, ListRow, Page, RoundCheck } from '../
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** "18 Dec", or "18 Dec 2027" when it is not this year. */
+export function shortDate(ymd: string): string {
+  const d = new Date(`${ymd}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return ymd;
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) }).format(d);
+}
+
 export function itemSubtitle(i: Item, editorName?: string): string {
   const bits: string[] = [cap(i.type)];
   if (i.visibility === 'private') bits.push('Only me');
   if (i.visibility === 'shared') bits.push('Shared');
   if (i.rotation) bits.push('Weekly rotation');
-  if (typeof i.data.dueDate === 'string') bits.push(`due ${i.data.dueDate}`);
+  if (typeof i.data.dueDate === 'string') bits.push(`due ${shortDate(i.data.dueDate)}`);
   if (editorName) bits.push(`edited by ${editorName}`);
   return bits.join(' · ');
 }
