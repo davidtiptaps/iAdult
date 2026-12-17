@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { BottomBar, ConfirmSheet, ProgressBar, Tabs, Toggle } from '../../src/components/ui';
+import { addTypeFor, BottomBar, ConfirmSheet, ProgressBar, Tabs, Toggle } from '../../src/components/ui';
 
 afterEach(cleanup);
 
@@ -29,11 +29,21 @@ describe('ui components', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
   });
 
-  it('BottomBar has Today, Items, Add, Search, Docs', () => {
+  it('BottomBar has Today, Home, Add, Search, Docs', () => {
     render(<MemoryRouter><BottomBar /></MemoryRouter>);
-    for (const n of ['Today', 'Items', 'Add', 'Search', 'Docs']) {
+    for (const n of ['Today', 'Home', 'Add', 'Search', 'Docs']) {
       expect(screen.getByRole('link', { name: n })).toBeInTheDocument();
     }
+  });
+  it('the + preselects the section type', () => {
+    expect(addTypeFor('/chores')).toBe('chore');
+    expect(addTypeFor('/checklists')).toBe('template');
+    expect(addTypeFor('/things')).toBe('thing');
+    expect(addTypeFor('/items/bill')).toBe('bill');
+    expect(addTypeFor('/home')).toBeNull();
+    render(<MemoryRouter initialEntries={['/chores']}><BottomBar /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Add' })).toHaveAttribute('href', '/add?type=chore');
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveClass('text-accent');
   });
   it('ConfirmSheet asks first, then confirms or cancels', async () => {
     const onConfirm = vi.fn();

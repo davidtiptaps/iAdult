@@ -35,4 +35,17 @@ describe('Add sheet', () => {
       expect(await screen.findByText('done page')).toBeTruthy();
     });
   }
+  it('opens straight on the chore form when the type is given, then opens the new item', async () => {
+    openStore(`t-${Math.random()}`);
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}><MemoryRouter initialEntries={['/add?type=chore']}><Routes>
+        <Route path="/add" element={<Add />} /><Route path="/item/:id" element={<p>item page</p>} />
+      </Routes></MemoryRouter></QueryClientProvider>,
+    );
+    await userEvent.type(await screen.findByLabelText('What is it?'), 'Bins');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('item page')).toBeTruthy();
+    expect((await store().items.toArray())[0]?.type).toBe('chore');
+  });
 });

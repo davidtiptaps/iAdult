@@ -1,10 +1,10 @@
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import type { Item } from '@iadult/shared';
 import { useMe, usePeople } from '../lib/auth';
 import { useItems } from '../lib/store/hooks';
 import { updateItem } from '../lib/store/writes';
 import { useLocalUser } from '../lib/store/localUser';
-import { Avatar, Card, EmptyState, Header, ListRow, Page, RoundCheck, Tabs } from '../components/ui';
+import { Avatar, Card, EmptyState, Header, ListRow, Page, RoundCheck } from '../components/ui';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -61,26 +61,17 @@ export function ItemList({ filterPersonId, type }: { filterPersonId?: string | n
   );
 }
 
+const PLURAL: Record<string, string> = { reminder: 'Reminders', bill: 'Bills', note: 'Notes', chore: 'Chores', checklist: 'Checklists' };
+
+/** One type's list (reminders, bills, notes...), opened from a Home section. Adding is done from the orange +. */
 export function Items() {
   const { type } = useParams();
-  const navigate = useNavigate();
-  const all = useItems();
-  const types = [...new Set((all ?? []).map((i) => i.type))].sort();
-  const tabs = ['All', ...types.map(cap)];
+  const all = useItems(type);
+  const title = type ? PLURAL[type] ?? cap(type) : 'Everything';
   return (
     <Page>
-      <Header title="Items" subtitle={all ? `${all.length} in your household` : undefined} />
-      <Link className="block text-base font-semibold text-accent" to="/things">Cars and things →</Link>
-      <Tabs
-        label="Item types"
-        tabs={tabs}
-        value={type ? cap(type) : 'All'}
-        onChange={(t) => navigate(t === 'All' ? '/items' : `/items/${t.toLowerCase()}`)}
-      />
+      <Header title={title} subtitle={all ? `${all.length} in your household` : undefined} back />
       <ItemList type={type} />
-      <p className="text-sm text-ink-2">
-        <Link to="/add" className="underline">Add something</Link>
-      </p>
     </Page>
   );
 }

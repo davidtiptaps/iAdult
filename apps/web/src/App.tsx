@@ -9,6 +9,8 @@ import { AppLock } from './components/AppLock';
 import { useMe, useSetupStatus } from './lib/auth';
 import { Today } from './routes/Today';
 import { Items } from './routes/Items';
+import { Home } from './routes/Home';
+import { Checklists } from './routes/Checklists';
 import { Chores } from './routes/Chores';
 import { Things } from './routes/Things';
 import { Add } from './routes/Add';
@@ -82,8 +84,11 @@ export function App() {
         <StoreProvider userId={me.data.user.id}>
         <Routes>
           <Route path="/" element={<Today />} />
-          <Route path="/items" element={<Items />} />
+          <Route path="/home" element={<Home />} />
+          <Route path="/items" element={<Navigate to="/home" replace />} />
           <Route path="/chores" element={<Chores />} />
+          <Route path="/checklists" element={<Checklists />} />
+          <Route path="/items/checklist" element={<Checklists />} />
           <Route path="/items/chore" element={<Chores />} />
           <Route path="/items/vehicle" element={<Things />} />
           <Route path="/items/asset" element={<Things />} />

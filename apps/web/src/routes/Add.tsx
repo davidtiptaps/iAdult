@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Bell, FileText, Home, Car, Receipt, StickyNote, ListChecks, CarFront } from 'lucide-react';
 import { useMe, usePeople } from '../lib/auth';
 import { createDocument, createItem, updateItem, type LocalUser } from '../lib/store/writes';
@@ -53,6 +53,8 @@ export function Add() {
     done(`/item/${doc.id}`);
   };
 
+  const [params] = useSearchParams();
+  const preset = params.get('type');
   const pick = (k: QuickType) => {
     if (k === 'document') return nav('/docs/new', { replace: true });
     setKind(k);
@@ -65,7 +67,11 @@ export function Add() {
     setRepeat(suggestion.repeat);
     if (!due) setDue(suggestion.dueDate ?? today);
   };
-  const done = (to = '/items') => {
+  // Opened from a section (e.g. Chores): start on that type's form.
+  useEffect(() => {
+    if (preset && preset in ICONS) pick(preset as QuickType);
+  }, [preset]);
+  const done = (to: string) => {
     void syncNow();
     nav(to, { replace: true });
   };
@@ -120,8 +126,8 @@ export function Add() {
     if (kind === 'template' || kind === 'document' || kind === 'thing') return;
     if (!title.trim()) return;
     const q = quickItem(kind, { title, dueDate: due, repeat, amount: amount.trim() === '' ? null : +amount, notes });
-    await createItem(user, { type: q.type, title: q.title, status: 'open', data: q.data as Item['data'], ...vis, ...assign });
-    done();
+    const created = await createItem(user, { type: q.type, title: q.title, status: 'open', data: q.data as Item['data'], ...vis, ...assign });
+    done(`/item/${created.id}`);
   };
 
   const createList = async () => {
@@ -130,8 +136,8 @@ export function Add() {
     if (!c) return;
     setSaving(true);
     try {
-      await createItem(user, { type: 'checklist', title: c.title, status: 'open', data: c.data as Item['data'], ...vis });
-      done('/chores');
+      const created = await createItem(user, { type: 'checklist', title: c.title, status: 'open', data: c.data as Item['data'], ...vis });
+      done(`/item/${created.id}`);
     } finally {
       setSaving(false);
     }
