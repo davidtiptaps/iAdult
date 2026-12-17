@@ -4,6 +4,7 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
+- 2.2.9: you can now make your own checklist (name + steps) and add as many as you like; any checklist, including the ready-made ones, can be deleted after a confirm.
 - 2.2.8: a little more space under the tab bar; removed the layout numbers from About.
 - 2.2.7: status bar style set to "default" like the Time app (fixes the tab bar gap on iPhone); Settings > About shows layout numbers.
 - 2.2.6: undid the 2.2.5 screen-height change (it pushed the tab bar off the bottom).

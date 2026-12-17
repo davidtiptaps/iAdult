@@ -221,6 +221,14 @@ export function cloneChecklistTemplate(templateId: string, newId: (n: number) =>
   return { title: t.name, data: { templateId, steps: t.steps.map((text, i) => ({ id: newId(i), text, done: false })) } };
 }
 
+/** Data for a custom checklist: one step per non-empty line. Null when the title is empty. */
+export function newChecklist(title: string, stepsText: string, newId: (n: number) => string): { title: string; data: Record<string, unknown> } | null {
+  const t = title.trim();
+  if (!t) return null;
+  const lines = stepsText.split('\n').map((l) => l.trim()).filter(Boolean);
+  return { title: t, data: { steps: lines.map((text, i) => ({ id: newId(i), text, done: false })) } };
+}
+
 export function toggleChecklistItem(data: Record<string, unknown>, stepId: string): Record<string, unknown> {
   return { ...data, steps: stepsOf(data).map((s) => (s.id === stepId ? { ...s, done: !s.done } : s)) };
 }

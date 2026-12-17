@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import {
-  checklistProgress, CHECKLIST_TEMPLATES, choresInRoom, cloneChecklistTemplate, completeChore, getWeeklyProgress, listChores, listRooms, moveRoom, renameRoomList, ROOM_LIST_TYPE, savedRooms, seasonOf,
+  checklistProgress, CHECKLIST_TEMPLATES, choresInRoom, cloneChecklistTemplate, completeChore, getWeeklyProgress, listChores, listRooms, moveRoom, newChecklist, renameRoomList, ROOM_LIST_TYPE, savedRooms, seasonOf,
   stepsOf, toggleChecklistItem, undoCompletion, weekStart, type Item, type Repeat,
 } from '@iadult/shared';
 import { v7 as uuidv7 } from 'uuid';
@@ -29,6 +29,8 @@ export function Chores() {
   const [editId, setEditId] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [newList, setNewList] = useState<{ title: string; steps: string } | null>(null);
+  const [deleteListId, setDeleteListId] = useState<string | null>(null);
   const roomItems = useItems(ROOM_LIST_TYPE);
   const [repeat, setRepeat] = useState<Repeat | null>(null);
   const [toast, setToast] = useState<{ itemId: string; completionId: string } | null>(null);
@@ -103,8 +105,12 @@ export function Chores() {
     if (room === from) setRoom(to.trim());
   };
 
-  const list = lists.find((l) => !l.archivedAt);
-  const cp = list ? checklistProgress(list.data) : null;
+  const activeLists = lists.filter((l) => !l.archivedAt);
+  const createList = () => {
+    const c = newList && newChecklist(newList.title, newList.steps, () => uuidv7());
+    if (c && user) void createItem(user, { type: 'checklist', title: c.title, status: 'open', data: c.data as Item['data'] });
+    setNewList(null);
+  };
 
   return (
     <Page>
@@ -162,44 +168,69 @@ export function Chores() {
       {canEdit && <SecondaryButton onClick={() => setManaging(true)}>Manage rooms</SecondaryButton>}
       {canEdit && <PrimaryButton onClick={openAdd}><Plus size={18} className="mr-1 inline" aria-hidden /> Add chore</PrimaryButton>}
 
-      {list && cp ? (
-        <DarkCard className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold">{list.title}</h2>
-            <span className="text-sm opacity-80">{cp.done} / {cp.total}</span>
-          </div>
-          <ProgressBar value={cp.total ? cp.done / cp.total : 0} label={`${list.title} progress`} tone="accent" />
-          <p className="text-sm opacity-90">{cp.next ? `Next: ${cp.next.text}` : 'All steps done'}</p>
-          <ul>
-            {stepsOf(list.data).map((s) => (
-              <li key={s.id} className="flex min-h-11 items-center gap-3">
-                <RoundCheck checked={s.done} label={s.text} onChange={() => user && canEdit && void updateItem(user, list.id, { data: toggleChecklistItem(list.data, s.id) as Item['data'] })} />
-                <span className={s.done ? 'line-through opacity-60' : ''}>{s.text}</span>
-              </li>
-            ))}
-          </ul>
-        </DarkCard>
-      ) : (
-        canEdit && (
-          <Card className="space-y-2">
-            <h2 className="text-lg font-semibold">Seasonal checklist</h2>
-            <p className="text-sm text-ink-2">Pick a ready-made to-do list to tick off.</p>
-            <div className="flex flex-wrap gap-2">
-              {Object.entries(CHECKLIST_TEMPLATES).map(([id, t]) => (
-                <SecondaryButton
-                  key={id}
-                  onClick={() => {
-                    const c = cloneChecklistTemplate(id, () => uuidv7());
-                    if (c && user) void createItem(user, { type: 'checklist', title: c.title, status: 'open', data: c.data as Item['data'] });
-                  }}
-                >
-                  {t.name}
-                </SecondaryButton>
-              ))}
+      {activeLists.map((list) => {
+        const cp = checklistProgress(list.data);
+        return (
+          <DarkCard key={list.id} className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">{list.title}</h2>
+              <span className="text-sm opacity-80">{cp.done} / {cp.total}</span>
             </div>
-          </Card>
-        )
+            <ProgressBar value={cp.total ? cp.done / cp.total : 0} label={`${list.title} progress`} tone="accent" />
+            <p className="text-sm opacity-90">{cp.next ? `Next: ${cp.next.text}` : 'All steps done'}</p>
+            <ul>
+              {stepsOf(list.data).map((s) => (
+                <li key={s.id} className="flex min-h-11 items-center gap-3">
+                  <RoundCheck checked={s.done} label={s.text} onChange={() => user && canEdit && void updateItem(user, list.id, { data: toggleChecklistItem(list.data, s.id) as Item['data'] })} />
+                  <span className={s.done ? 'line-through opacity-60' : ''}>{s.text}</span>
+                </li>
+              ))}
+            </ul>
+            {canEdit && (
+              <button type="button" aria-label={`Delete checklist ${list.title}`} className="min-h-11 text-sm font-semibold underline" onClick={() => setDeleteListId(list.id)}>
+                Delete checklist
+              </button>
+            )}
+          </DarkCard>
+        );
+      })}
+      {canEdit && (
+        <Card className="space-y-2">
+          <h2 className="text-lg font-semibold">Checklists</h2>
+          <p className="text-sm text-ink-2">Make your own to-do list, or start from a ready-made one.</p>
+          <PrimaryButton onClick={() => setNewList({ title: '', steps: '' })}><Plus size={18} className="mr-1 inline" aria-hidden /> New checklist</PrimaryButton>
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(CHECKLIST_TEMPLATES).map(([id, t]) => (
+              <SecondaryButton
+                key={id}
+                onClick={() => {
+                  const c = cloneChecklistTemplate(id, () => uuidv7());
+                  if (c && user) void createItem(user, { type: 'checklist', title: c.title, status: 'open', data: c.data as Item['data'] });
+                }}
+              >
+                {t.name}
+              </SecondaryButton>
+            ))}
+          </div>
+        </Card>
       )}
+      <Sheet open={!!newList} title="New checklist" onClose={() => setNewList(null)}>
+        {newList && (
+          <div className="space-y-3">
+            <input className={fieldCls} aria-label="Checklist name" placeholder="Name, e.g. Holiday packing" value={newList.title} onChange={(e) => setNewList({ ...newList, title: e.target.value })} />
+            <textarea className={fieldCls} aria-label="Steps, one per line" rows={6} placeholder={'One step per line'} value={newList.steps} onChange={(e) => setNewList({ ...newList, steps: e.target.value })} />
+            <PrimaryButton disabled={!newList.title.trim()} onClick={createList}>Create checklist</PrimaryButton>
+          </div>
+        )}
+      </Sheet>
+      <ConfirmSheet
+        open={!!deleteListId}
+        title="Delete this checklist?"
+        text="It will be removed for everyone in the household."
+        confirmLabel="Delete checklist"
+        onCancel={() => setDeleteListId(null)}
+        onConfirm={() => { if (user && deleteListId) void deleteItem(user, deleteListId); setDeleteListId(null); }}
+      />
 
       <Sheet open={adding} title={editId ? 'Edit chore' : 'Add chore'} onClose={() => setAdding(false)}>
         <div className="space-y-3">

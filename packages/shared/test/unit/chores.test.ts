@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checklistProgress, cloneChecklistTemplate, completeChore, getWeeklyProgress, listChores, nextAssignee, toggleChecklistItem, undoCompletion, weekStart,
+  checklistProgress, cloneChecklistTemplate, completeChore, getWeeklyProgress, listChores, newChecklist, nextAssignee, toggleChecklistItem, undoCompletion, weekStart,
 } from '../../src/chores.js';
 
 const TODAY = '2026-12-16'; // Wednesday
@@ -84,5 +84,16 @@ describe('seasonal windows and rooms', async () => {
     expect(m.renameRoomList(['A', 'B'], 'A', 'C')).toEqual(['C', 'B']);
     expect(m.moveRoom(['A', 'B', 'C'], 2, 0)).toEqual(['C', 'A', 'B']);
     expect(m.listRooms([], [], ['X', 'Y'])).toEqual(['X', 'Y']);
+  });
+});
+
+describe('newChecklist', () => {
+  it('makes one step per non-empty line', () => {
+    const c = newChecklist(' Packing ', 'Passports\n\n  Chargers \n', (n) => `s${n}`)!;
+    expect(c.title).toBe('Packing');
+    expect(c.data.steps).toEqual([{ id: 's0', text: 'Passports', done: false }, { id: 's1', text: 'Chargers', done: false }]);
+  });
+  it('needs a title', () => {
+    expect(newChecklist('  ', 'a', String)).toBeNull();
   });
 });
