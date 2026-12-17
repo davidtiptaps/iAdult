@@ -10,3 +10,4 @@ Thumbs.db
 .data/
 playwright-report/
 test-results/
+dist-next/
