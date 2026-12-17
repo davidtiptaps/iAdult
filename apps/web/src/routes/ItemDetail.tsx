@@ -11,7 +11,7 @@ import { DocumentSection } from './DocumentSection';
 import { ThingDetail } from './ThingDetail';
 import { VehicleDetail } from './VehicleDetail';
 import { CustomFieldsCard } from '../components/CustomFieldsCard';
-import { Card, ConfirmSheet, EmptyState, fieldCls, Header, Page, PrimaryButton, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
+import { Card, ConfirmSheet, DarkCard, EmptyState, fieldCls, Header, Page, PrimaryButton, ProgressBar, RoundCheck, SecondaryButton, Toggle } from '../components/ui';
 
 const VIS: Record<string, string> = { household: 'Everyone in the household', private: 'Only me', shared: 'People I chose' };
 
@@ -51,8 +51,9 @@ export function ItemDetail() {
       {stepsOf(item.data).length === 0 && <p className="text-sm text-ink-2">No steps yet.</p>}
       <ul className="space-y-1">
         {stepsOf(item.data).map((s) => (
-          <li key={s.id}>
+          <li key={s.id} className="flex min-h-11 items-center gap-3">
             <RoundCheck checked={s.done} label={s.text} onChange={() => canEdit && void updateItem(user, item.id, { data: toggleChecklistItem(item.data, s.id) as Item['data'] })} />
+            <span className={s.done ? 'line-through opacity-60' : ''}>{s.text}</span>
           </li>
         ))}
       </ul>
@@ -73,15 +74,41 @@ export function ItemDetail() {
     </Card>
   );
   if (item.type === 'checklist' && !editing) {
+    const cp = checklistProgress(item.data);
     return (
       <Page>
-        <Header
-          title={item.title}
-          subtitle={due ? `Due ${due}` : undefined}
-          back
-          action={canEdit ? <SecondaryButton onClick={() => setEditing(true)}>Edit</SecondaryButton> : undefined}
-        />
-        {stepsCard}
+        <Header title="Checklist" subtitle={due ? `Due ${due}` : undefined} back />
+        <DarkCard className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">{item.title}</h2>
+            <span className="text-sm opacity-80">{cp.done} / {cp.total}</span>
+          </div>
+          <ProgressBar value={cp.total ? cp.done / cp.total : 0} label={`${item.title} progress`} tone="accent" />
+          <p className="text-sm opacity-90">{cp.next ? `Next: ${cp.next.text}` : 'All steps done'}</p>
+          <ul>
+            {stepsOf(item.data).map((s) => (
+              <li key={s.id} className="flex min-h-11 items-center gap-3">
+                <RoundCheck checked={s.done} label={s.text} onChange={() => canEdit && void updateItem(user, item.id, { data: toggleChecklistItem(item.data, s.id) as Item['data'] })} />
+                <span className={s.done ? 'line-through opacity-60' : ''}>{s.text}</span>
+              </li>
+            ))}
+          </ul>
+          {canEdit && (
+            <input
+              className={fieldCls}
+              aria-label="Add a step"
+              placeholder="Add a step, then press Enter"
+              value={newStep}
+              onChange={(e) => setNewStep(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || !newStep.trim()) return;
+                void updateItem(user, item.id, { data: { ...item.data, steps: [...stepsOf(item.data), { id: crypto.randomUUID(), text: newStep.trim(), done: false }] } as unknown as Item['data'] });
+                setNewStep('');
+              }}
+            />
+          )}
+        </DarkCard>
+        {canEdit && <SecondaryButton onClick={() => setEditing(true)}>Edit name, due date and more</SecondaryButton>}
       </Page>
     );
   }
@@ -91,8 +118,7 @@ export function ItemDetail() {
         title={item.title}
         subtitle={`${item.type} · ${VIS[item.visibility] ?? item.visibility}`}
         back
-        action={item.type === 'checklist' ? <SecondaryButton onClick={() => setEditing(false)}>Done</SecondaryButton> : undefined}
-      />
+              />
       <Card className="space-y-4">
         <label className="block">
           <span className="mb-1 block text-sm text-ink-2">Name</span>
@@ -148,6 +174,7 @@ export function ItemDetail() {
         </div>
       </Card>
       {item.type === 'checklist' && stepsCard}
+      {item.type === 'checklist' && <SecondaryButton onClick={() => setEditing(false)}>Back to checklist</SecondaryButton>}
       {item.type !== 'document' && isYmd(item.data.dueDate) && item.status !== 'done' && (
         <Card className="space-y-3">
           <h2 className="text-base font-semibold">Reminder</h2>
