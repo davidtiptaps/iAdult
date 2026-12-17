@@ -25,6 +25,7 @@ export function ItemDetail() {
   const [notes, setNotes] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [newStep, setNewStep] = useState('');
+  const [editing, setEditing] = useState(false);
   useEffect(() => {
     if (item) {
       setTitle(item.title);
@@ -44,9 +45,54 @@ export function ItemDetail() {
   if (item.type === 'vehicle') return <VehicleDetail item={item} user={user} canEdit={canEdit} />;
   if (item.type === 'asset') return <ThingDetail item={item} user={user} canEdit={canEdit} />;
   const due = typeof item.data.dueDate === 'string' ? item.data.dueDate : '';
+  const stepsCard = (
+    <Card className="space-y-3">
+      <h2 className="text-base font-semibold">Steps ({checklistProgress(item.data).done}/{checklistProgress(item.data).total})</h2>
+      {stepsOf(item.data).length === 0 && <p className="text-sm text-ink-2">No steps yet.</p>}
+      <ul className="space-y-1">
+        {stepsOf(item.data).map((s) => (
+          <li key={s.id}>
+            <RoundCheck checked={s.done} label={s.text} onChange={() => canEdit && void updateItem(user, item.id, { data: toggleChecklistItem(item.data, s.id) as Item['data'] })} />
+          </li>
+        ))}
+      </ul>
+      {canEdit && (
+        <input
+          className={fieldCls}
+          aria-label="Add a step"
+          placeholder="Add a step, then press Enter"
+          value={newStep}
+          onChange={(e) => setNewStep(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || !newStep.trim()) return;
+            void updateItem(user, item.id, { data: { ...item.data, steps: [...stepsOf(item.data), { id: crypto.randomUUID(), text: newStep.trim(), done: false }] } as unknown as Item['data'] });
+            setNewStep('');
+          }}
+        />
+      )}
+    </Card>
+  );
+  if (item.type === 'checklist' && !editing) {
+    return (
+      <Page>
+        <Header
+          title={item.title}
+          subtitle={due ? `Due ${due}` : undefined}
+          back
+          action={canEdit ? <SecondaryButton onClick={() => setEditing(true)}>Edit</SecondaryButton> : undefined}
+        />
+        {stepsCard}
+      </Page>
+    );
+  }
   return (
     <Page>
-      <Header title={item.title} subtitle={`${item.type} · ${VIS[item.visibility] ?? item.visibility}`} back />
+      <Header
+        title={item.title}
+        subtitle={`${item.type} · ${VIS[item.visibility] ?? item.visibility}`}
+        back
+        action={item.type === 'checklist' ? <SecondaryButton onClick={() => setEditing(false)}>Done</SecondaryButton> : undefined}
+      />
       <Card className="space-y-4">
         <label className="block">
           <span className="mb-1 block text-sm text-ink-2">Name</span>
@@ -101,33 +147,7 @@ export function ItemDetail() {
           <Toggle checked={item.pinned} label="Pin to Today" onChange={(v) => void updateItem(user, item.id, { pinned: v })} />
         </div>
       </Card>
-      {item.type === 'checklist' && (
-        <Card className="space-y-3">
-          <h2 className="text-base font-semibold">Steps ({checklistProgress(item.data).done}/{checklistProgress(item.data).total})</h2>
-          {stepsOf(item.data).length === 0 && <p className="text-sm text-ink-2">No steps yet.</p>}
-          <ul className="space-y-1">
-            {stepsOf(item.data).map((s) => (
-              <li key={s.id}>
-                <RoundCheck checked={s.done} label={s.text} onChange={() => canEdit && void updateItem(user, item.id, { data: toggleChecklistItem(item.data, s.id) as Item['data'] })} />
-              </li>
-            ))}
-          </ul>
-          {canEdit && (
-            <input
-              className={fieldCls}
-              aria-label="Add a step"
-              placeholder="Add a step, then press Enter"
-              value={newStep}
-              onChange={(e) => setNewStep(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' || !newStep.trim()) return;
-                void updateItem(user, item.id, { data: { ...item.data, steps: [...stepsOf(item.data), { id: crypto.randomUUID(), text: newStep.trim(), done: false }] } as unknown as Item['data'] });
-                setNewStep('');
-              }}
-            />
-          )}
-        </Card>
-      )}
+      {item.type === 'checklist' && stepsCard}
       {item.type !== 'document' && isYmd(item.data.dueDate) && item.status !== 'done' && (
         <Card className="space-y-3">
           <h2 className="text-base font-semibold">Reminder</h2>

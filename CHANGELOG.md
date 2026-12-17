@@ -4,6 +4,7 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
+- 2.2.13: tapping a checklist now opens just the checklist (title and tickable steps); an Edit button opens the full editing page.
 - 2.2.12: a checklist now shows its steps on its detail page (tick them off, add more); steps are kept when you set a due date or edit it.
 
 - 2.2.11: "New checklist" now lives in the + Add sheet (tab bar) and is gone from the Today/Chores page; the Winter prep, Spring cleaning and Moving ready-made checklists are no longer offered.
