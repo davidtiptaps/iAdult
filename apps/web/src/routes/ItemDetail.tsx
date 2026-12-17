@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { completeReminder, isYmd, snoozeReminder, type Item, type Repeat } from '@iadult/shared';
+import { checklistProgress, completeReminder, isYmd, snoozeReminder, stepsOf, toggleChecklistItem, type Item, type Repeat } from '@iadult/shared';
 import { useMe } from '../lib/auth';
 import { localToday } from './Today';
 import { useItem } from '../lib/store/hooks';
@@ -24,6 +24,7 @@ export function ItemDetail() {
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [newStep, setNewStep] = useState('');
   useEffect(() => {
     if (item) {
       setTitle(item.title);
@@ -100,6 +101,33 @@ export function ItemDetail() {
           <Toggle checked={item.pinned} label="Pin to Today" onChange={(v) => void updateItem(user, item.id, { pinned: v })} />
         </div>
       </Card>
+      {item.type === 'checklist' && (
+        <Card className="space-y-3">
+          <h2 className="text-base font-semibold">Steps ({checklistProgress(item.data).done}/{checklistProgress(item.data).total})</h2>
+          {stepsOf(item.data).length === 0 && <p className="text-sm text-ink-2">No steps yet.</p>}
+          <ul className="space-y-1">
+            {stepsOf(item.data).map((s) => (
+              <li key={s.id}>
+                <RoundCheck checked={s.done} label={s.text} onChange={() => canEdit && void updateItem(user, item.id, { data: toggleChecklistItem(item.data, s.id) as Item['data'] })} />
+              </li>
+            ))}
+          </ul>
+          {canEdit && (
+            <input
+              className={fieldCls}
+              aria-label="Add a step"
+              placeholder="Add a step, then press Enter"
+              value={newStep}
+              onChange={(e) => setNewStep(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || !newStep.trim()) return;
+                void updateItem(user, item.id, { data: { ...item.data, steps: [...stepsOf(item.data), { id: crypto.randomUUID(), text: newStep.trim(), done: false }] } as unknown as Item['data'] });
+                setNewStep('');
+              }}
+            />
+          )}
+        </Card>
+      )}
       {item.type !== 'document' && isYmd(item.data.dueDate) && item.status !== 'done' && (
         <Card className="space-y-3">
           <h2 className="text-base font-semibold">Reminder</h2>
