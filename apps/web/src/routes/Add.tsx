@@ -8,7 +8,7 @@ import { useItems } from '../lib/store/hooks';
 import { syncNow } from '../lib/store/sync';
 import { fieldCls, PrimaryButton, SecondaryButton, Sheet } from '../components/ui';
 import {
-  addMaintenanceRule, newChecklist, completeService, logOdometer, MAINTENANCE_PRESETS, QUICK_LABELS, quickItem,
+  addMaintenanceRule, listRooms, newChecklist, ROOM_LIST_TYPE, savedRooms, completeService, logOdometer, MAINTENANCE_PRESETS, QUICK_LABELS, quickItem,
   rulesOf, suggestDefaults, type Item, type QuickType, type Repeat,
 } from '@iadult/shared';
 import { localToday } from './Today';
@@ -25,6 +25,10 @@ export function Add() {
   const user = useLocalUser();
   const nav = useNavigate();
   const vehicles = useItems('vehicle') ?? [];
+  const chores = useItems('chore');
+  const roomItems = useItems(ROOM_LIST_TYPE);
+  const rooms = useMemo(() => listRooms(chores ?? [], [], savedRooms(roomItems ?? [])), [chores, roomItems]);
+  const [room, setRoom] = useState('');
   const today = localToday();
   const [kind, setKind] = useState<QuickType | null>(null);
   const [title, setTitle] = useState('');
@@ -126,6 +130,7 @@ export function Add() {
     if (kind === 'template' || kind === 'document' || kind === 'thing') return;
     if (!title.trim()) return;
     const q = quickItem(kind, { title, dueDate: due, repeat, amount: amount.trim() === '' ? null : +amount, notes });
+    if (kind === 'chore' && room.trim()) q.data.room = room.trim();
     const created = await createItem(user, { type: q.type, title: q.title, status: 'open', data: q.data as Item['data'], ...vis, ...assign });
     done(`/item/${created.id}`);
   };
@@ -206,6 +211,13 @@ export function Add() {
                   <span className="mb-1 block font-medium">What is it?</span>
                   <input className={fieldCls} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />
                 </label>
+                {kind === 'chore' && (
+                  <label className="block">
+                    <span className="mb-1 block font-medium">Room</span>
+                    <input className={fieldCls} list="add-chore-rooms" placeholder="e.g. Kitchen" value={room} onChange={(e) => setRoom(e.target.value)} />
+                    <datalist id="add-chore-rooms">{rooms.map((r) => <option key={r} value={r} />)}</datalist>
+                  </label>
+                )}
                 {kind === 'bill' && <input className={fieldCls} aria-label="Amount" inputMode="decimal" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} />}
                 {kind !== 'note' && (
                   <label className="block">

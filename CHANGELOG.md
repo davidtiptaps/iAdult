@@ -4,6 +4,7 @@ Plain-language notes for each release.
 
 ## [Unreleased]
 
+- 2.3.1: the chore form under the orange + now has a Room field (suggests your existing rooms).
 - 2.3.0: new Home tab replaces Items, with sections for Chores (tick them off right there), Checklists, Cars & things, and Reminders, bills & notes, each with See all. Checklists have their own page (same dark cards). The orange + in the tab bar is now the only add button: it opens on the right type when tapped from a section, and the new item opens after you save.
 - 2.2.14: checklist page now has the original dark card layout (progress bar, next step, step names); Edit is a button under it; step names show when editing too.
 - 2.2.13: tapping a checklist now opens just the checklist (title and tickable steps); an Edit button opens the full editing page.

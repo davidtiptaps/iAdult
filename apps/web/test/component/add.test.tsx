@@ -44,8 +44,11 @@ describe('Add sheet', () => {
       </Routes></MemoryRouter></QueryClientProvider>,
     );
     await userEvent.type(await screen.findByLabelText('What is it?'), 'Bins');
+    await userEvent.type(screen.getByLabelText('Room'), 'Kitchen');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('item page')).toBeTruthy();
-    expect((await store().items.toArray())[0]?.type).toBe('chore');
+    const saved = (await store().items.toArray())[0];
+    expect(saved?.type).toBe('chore');
+    expect(saved?.data.room).toBe('Kitchen');
   });
 });
