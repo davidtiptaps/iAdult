@@ -155,7 +155,7 @@ export function Add() {
         {!kind && (
           <ul aria-label="What are you adding?" className="grid grid-cols-2 gap-3">
             {OPTIONS.map(({ value: v, label: l, icon: Icon }) => (
-              <li key={v} className={v === 'template' ? 'col-span-2' : ''}>
+              <li key={v}>
                 <button type="button" onClick={() => pick(v)} className="flex min-h-14 w-full items-center gap-3 whitespace-nowrap rounded-card bg-card p-4 text-left font-semibold text-ink shadow-card">
                   <Icon size={22} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                   {l}
